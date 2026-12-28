@@ -23,6 +23,7 @@ pub struct UpdateMe {
     /// 0 to 10.
     pub freezes_per_month: Option<i16>,
     pub theme: Option<String>,
+    pub gamification: Option<bool>,
     /// Send `true` when the preferences step of onboarding is finished.
     pub onboarding_complete: Option<bool>,
 }
@@ -95,6 +96,7 @@ pub async fn update(
             "Choose between 0 and 10.",
         )?,
         theme: input.theme,
+        gamification: input.gamification,
         onboarding_complete: input.onboarding_complete == Some(true),
     };
     Ok(Json(

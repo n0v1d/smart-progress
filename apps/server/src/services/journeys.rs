@@ -52,6 +52,8 @@ pub struct Journey {
     pub cover_file_id: Option<Uuid>,
     pub start_date: NaiveDate,
     pub deadline: Option<NaiveDate>,
+    /// `book`, `course` or `project`: what finishing it is worth.
+    pub size: String,
     pub completed_at: Option<DateTime<Utc>>,
     pub revision: i64,
     /// The metric that drives percentage and daily targets.
@@ -168,6 +170,8 @@ pub struct Details {
     pub cover_file_id: Option<Uuid>,
     pub start_date: Option<NaiveDate>,
     pub deadline: Option<NaiveDate>,
+    /// `None` leaves it as it is.
+    pub size: Option<String>,
     pub links: Vec<JourneyLink>,
     pub measure: Measure,
     pub plan: Option<Plan>,
@@ -461,6 +465,7 @@ fn view(
         cover_file_id: row.cover_file_id,
         start_date: row.start_date,
         deadline: row.deadline,
+        size: row.size,
         completed_at: row.completed_at,
         revision: row.revision,
         metric,
@@ -519,8 +524,9 @@ pub async fn create(
 
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO journeys (user_id, name, description, motivation, next_action, icon, accent,
-             priority, status, category_id, cover_file_id, start_date, deadline, change_seq)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+             priority, status, category_id, cover_file_id, start_date, deadline, change_seq, size)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+             COALESCE($15, 'book'))
          RETURNING id",
     )
     .bind(user_id)
@@ -537,6 +543,7 @@ pub async fn create(
     .bind(details.start_date.unwrap_or(date))
     .bind(details.deadline)
     .bind(write.seq)
+    .bind(&details.size)
     .fetch_one(&mut *write.tx)
     .await?;
 
@@ -587,7 +594,7 @@ pub async fn update(
     sqlx::query(
         "UPDATE journeys SET name = $3, description = $4, motivation = $5, next_action = $6,
              icon = $7, accent = $8, priority = $9, category_id = $10, cover_file_id = $11,
-             start_date = COALESCE($12, start_date), deadline = $13,
+             start_date = COALESCE($12, start_date), deadline = $13, size = COALESCE($15, size),
              revision = revision + 1, change_seq = $14, updated_at = now()
          WHERE user_id = $1 AND id = $2",
     )
@@ -605,6 +612,7 @@ pub async fn update(
     .bind(details.start_date)
     .bind(details.deadline)
     .bind(write.seq)
+    .bind(&details.size)
     .execute(&mut *write.tx)
     .await?;
 

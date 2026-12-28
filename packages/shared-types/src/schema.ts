@@ -719,6 +719,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/progression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["show_progression"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/progression/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["celebrate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_reward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rewards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_reward"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rewards/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["claim_reward"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{id}": {
         parameters: {
             query?: never;
@@ -821,6 +901,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AchievementView: {
+            code: string;
+            /** Format: int64 */
+            current: number;
+            description: string;
+            /** Format: int64 */
+            target: number;
+            title: string;
+            /** Format: date-time */
+            unlocked_at?: string | null;
+        };
         Attachment: {
             /** Format: uuid */
             id: string;
@@ -1226,6 +1317,8 @@ export interface components {
             /** Format: int64 */
             revision: number;
             schedule?: components["schemas"]["Schedule"] | null;
+            /** @description `book`, `course` or `project`: what finishing it is worth. */
+            size: string;
             /** Format: date */
             start_date: string;
             /** @description `idea`, `planned`, `active`, `paused`, `completed`, `archived` or `discontinued`. */
@@ -1250,6 +1343,8 @@ export interface components {
             next_action?: string;
             priority: string;
             schedule?: components["schemas"]["ScheduleInput"] | null;
+            /** @description `book`, `course` or `project`. */
+            size?: string | null;
             /**
              * Format: date
              * @description Today, when left out of a new journey.
@@ -1429,6 +1524,14 @@ export interface components {
             target_value?: string | null;
             unit_label: string;
         };
+        NewReward: {
+            /**
+             * Format: int32
+             * @description Its price in points.
+             */
+            cost: number;
+            title: string;
+        };
         NewTask: {
             /** @description Finished before it was tracked: it counts, but not as work done today. */
             done_before?: boolean;
@@ -1438,6 +1541,11 @@ export interface components {
              */
             parent_id?: string | null;
             task: components["schemas"]["TaskFields"];
+        };
+        /** @description Something earned that has not been celebrated yet. */
+        News: {
+            detail: string;
+            title: string;
         };
         /** @description What to do next in one active journey. */
         NextAction: {
@@ -1474,6 +1582,40 @@ export interface components {
             /** @description `undo` or `edit` when the entry no longer counts. */
             voided?: string | null;
         };
+        Progression: {
+            achievements: components["schemas"]["AchievementView"][];
+            /**
+             * Format: int64
+             * @description Points not yet spent on rewards.
+             */
+            balance: number;
+            /** @description Off hides all of this; points are still counted. */
+            enabled: boolean;
+            /** @description Newest first, at most 60. */
+            history: components["schemas"]["XpRow"][];
+            /** Format: int32 */
+            level: number;
+            news: components["schemas"]["News"][];
+            records: components["schemas"]["Record"][];
+            rewards: components["schemas"]["Reward"][];
+            /** Format: int64 */
+            today_xp: number;
+            /** Format: int64 */
+            xp: number;
+            /** Format: int64 */
+            xp_for_level: number;
+            /**
+             * Format: int64
+             * @description Points within this level, and how many the level spans.
+             */
+            xp_into_level: number;
+        };
+        /** @description A personal best. */
+        Record: {
+            detail?: string | null;
+            label: string;
+            value: string;
+        };
         RefreshRequest: {
             refresh_token: string;
         };
@@ -1492,6 +1634,17 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
+        };
+        Reward: {
+            /** Format: date-time */
+            claimed_at?: string | null;
+            /** Format: int32 */
+            cost: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            revision: number;
+            title: string;
         };
         Schedule: {
             full_target: string;
@@ -1726,6 +1879,7 @@ export interface components {
              * @description 0 to 10.
              */
             freezes_per_month?: number | null;
+            gamification?: boolean | null;
             /** @description Send `true` when the preferences step of onboarding is finished. */
             onboarding_complete?: boolean | null;
             theme?: string | null;
@@ -1755,6 +1909,8 @@ export interface components {
              * @description Missed days each streak forgives in a month.
              */
             freezes_per_month: number;
+            /** @description Whether points, levels and achievements are shown. */
+            gamification: boolean;
             /** Format: uuid */
             id: string;
             /**
@@ -1796,6 +1952,15 @@ export interface components {
              * @description Planned journey-days so far this week, and how many met their minimum.
              */
             planned: number;
+        };
+        XpRow: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            local_date: string;
+            title: string;
         };
     };
     responses: never;
@@ -3623,6 +3788,135 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    show_progression: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progression"];
+                };
+            };
+        };
+    };
+    celebrate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_reward: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewReward"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reward"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_reward: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    claim_reward: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reward"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

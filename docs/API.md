@@ -100,6 +100,8 @@ errors. Repeating a key returns the first answer; reusing it for a different req
 | `GET` · `POST /journal` · `PUT` · `DELETE /journal/{id}`                                 | 6   |
 | `POST /journal/{id}/files` · `DELETE …/files/{file_id}` · `GET /attachments/{id}`        | 6   |
 | `GET /timeline?q&journey_id&type&from&to&limit`                                          | 6   |
+| `GET /progression` · `POST /progression/seen`                                            | 7   |
+| `POST /rewards` · `POST /rewards/{id}/claim` · `DELETE /rewards/{id}`                    | 7   |
 
 ### Rewards, reminders, reports, sync
 
@@ -144,3 +146,5 @@ Rust handlers + utoipa annotations
 ```
 
 CI regenerates both and fails if the committed files differ. Zod schemas validate forms only; the server validates everything again.
+- `GET /progression` first brings the point ledger and achievements up to date, then returns the level, badges, records, history, rewards and what has not been celebrated. Calculating twice adds nothing.
+- Claiming a reward fails with `not_enough_xp`. A claimed reward cannot be removed. `PATCH /me` accepts `gamification`; journeys accept `size` (`book`, `course`, `project`).

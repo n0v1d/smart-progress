@@ -10,5 +10,6 @@ pub mod journeys;
 pub mod me;
 pub mod meta;
 pub mod progress;
+pub mod progression;
 pub mod projects;
 mod validate;

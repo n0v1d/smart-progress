@@ -190,6 +190,16 @@ Rest days and milestones are drawn as markers on top of the level, not as colour
 - After any change the server compares what **should** be awarded with what **is** recorded, and appends the difference. Toggling or re-saving therefore never adds XP twice; undoing removes it with a reversing row.
 - Total XP needed to reach level `L` is `50 × L × (L − 1)` → level 2 at 100, 3 at 300, 4 at 600, 10 at 4500.
 - Turning gamification off hides it; the ledger keeps running so nothing is lost if you turn it on again.
+- The comparison is made when your progress page or a notification is read, against everything recorded. Deleting a journey takes back the points it earned.
+- A journey with no daily plan earns no daily points, only for being finished.
+- The 30-day streak bonus counts days, so journeys planned as "N times a week" do not earn it.
+- A journal entry's characters are those of all its text fields together.
+
+### Achievements and rewards
+
+Achievements are fixed counts in `momentum_domain::achievements` (days worked, best streaks, journeys and milestones finished, hours of focus, journal entries, level). One that stops being true is taken back.
+
+A personal reward has a price in points. **Balance** = all points earned − the prices of rewards claimed. Claiming never lowers your level, and a claimed reward stays claimed even if points are later taken back.
 
 ## 10. Recalculation
 

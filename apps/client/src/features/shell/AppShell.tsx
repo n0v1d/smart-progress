@@ -1,6 +1,7 @@
 import type { User } from "@momentum/shared-types";
 import { cn } from "@momentum/ui";
 import {
+  Award,
   BookOpen,
   History,
   LayoutDashboard,
@@ -25,6 +26,8 @@ import { IdeasPage, StartIdeaPage } from "../ideas/IdeasPage";
 import { JournalPage } from "../journal/JournalPage";
 import { EditJourneyPage, JourneyPage, NewJourneyPage } from "../journeys/JourneyPage";
 import { JourneysPage } from "../journeys/JourneysPage";
+import { AchievementsPage } from "../progress/AchievementsPage";
+import { Celebration } from "../progress/Celebration";
 import { AccountPage } from "../settings/AccountPage";
 import { DevicesPage } from "../settings/DevicesPage";
 import { PreferencesEditor } from "../settings/PreferencesEditor";
@@ -49,6 +52,7 @@ const SECTIONS = [
   { path: "/journal", label: "Journal", icon: BookOpen },
   { path: "/timeline", label: "Timeline", icon: History },
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
+  { path: "/achievements", label: "Achievements", icon: Award },
   { path: "/preferences", label: "Preferences", icon: SlidersHorizontal },
   { path: "/account", label: "Account", icon: UserRound },
   { path: "/devices", label: "Devices", icon: MonitorSmartphone },
@@ -64,21 +68,23 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
           className="flex w-55 shrink-0 flex-col gap-1 border-border border-r bg-sunken p-3"
         >
           <p className="truncate px-2 pb-3 font-semibold">{user.display_name}</p>
-          {SECTIONS.map(({ path, label, icon: Icon }) => (
-            <NavLink
-              key={path}
-              to={path}
-              className={({ isActive }) =>
-                cn(
-                  "flex h-9 cursor-default items-center gap-2 rounded-control px-2 text-muted focus-visible:outline-2 focus-visible:outline-primary",
-                  isActive ? "bg-surface font-semibold text-text" : "hover:text-text",
-                )
-              }
-            >
-              <Icon className="size-4" />
-              {label}
-            </NavLink>
-          ))}
+          {SECTIONS.filter((s) => user.gamification || s.path !== "/achievements").map(
+            ({ path, label, icon: Icon }) => (
+              <NavLink
+                key={path}
+                to={path}
+                className={({ isActive }) =>
+                  cn(
+                    "flex h-9 cursor-default items-center gap-2 rounded-control px-2 text-muted focus-visible:outline-2 focus-visible:outline-primary",
+                    isActive ? "bg-surface font-semibold text-text" : "hover:text-text",
+                  )
+                }
+              >
+                <Icon className="size-4" />
+                {label}
+              </NavLink>
+            ),
+          )}
           <TimerSync />
           {offline && (
             <p role="status" className="mt-auto flex items-center gap-2 px-2 text-muted text-xs">
@@ -92,13 +98,22 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
           <div className="max-w-2xl">
             <Routes>
               <Route path="/" element={<Navigate to="/today" replace />} />
-              <Route path="/today" element={<TodayPage />} />
+              <Route
+                path="/today"
+                element={
+                  <>
+                    {user.gamification && <Celebration />}
+                    <TodayPage />
+                  </>
+                }
+              />
               <Route path="/dashboard" element={<DashboardPage user={user} />} />
               <Route path="/journeys" element={<JourneysPage />} />
               <Route path="/focus" element={<FocusPage />} />
               <Route path="/journal" element={<JournalPage />} />
               <Route path="/timeline" element={<TimelinePage />} />
               <Route path="/ideas" element={<IdeasPage />} />
+              <Route path="/achievements" element={<AchievementsPage />} />
               <Route path="/ideas/:id/start" element={<StartIdeaPage user={user} />} />
               <Route path="/journeys/new" element={<NewJourneyPage user={user} />} />
               <Route path="/journeys/:id" element={<JourneyPage user={user} />} />

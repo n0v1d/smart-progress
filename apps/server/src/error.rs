@@ -64,6 +64,8 @@ pub enum ApiError {
     Blocked,
     #[error("too many journeys are active")]
     ActiveLimit,
+    #[error("not enough points")]
+    NotEnoughXp,
     #[error("a focus session is already running")]
     FocusRunning,
     /// The cause is logged and never sent to the client.
@@ -158,6 +160,11 @@ impl ApiError {
                 S::CONFLICT,
                 "active_limit_reached",
                 "You are at your limit of active journeys. Complete, pause or archive one first, or raise the limit in Preferences",
+            ),
+            Self::NotEnoughXp => (
+                S::CONFLICT,
+                "not_enough_xp",
+                "You do not have enough points for that yet",
             ),
             Self::FocusRunning => (
                 S::CONFLICT,

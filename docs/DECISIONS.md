@@ -140,3 +140,9 @@ The required stack is unchanged.
 - Search matches every word anywhere, including part of a word. PostgreSQL full-text search would not match parts, and one person's data is small.
 - The tray shows the timer and offers Open and Quit. Closing the window still quits; keeping the app in the tray is M10.
 
+## 12. Decisions made while building M7
+
+- Points are settled when the progress page is read, not inside every write. The result is the same, because it is worked out from the records, and no other feature has to know about points.
+- Achievements are not tied to one journey.
+- Rewards are bought with points. Buying does not lower your level.
+- The "comeback" achievement was left out: there is no clear rule for it that cannot be gamed by stopping on purpose.

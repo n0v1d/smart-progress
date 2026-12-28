@@ -40,3 +40,5 @@ export type EntryFields = components["schemas"]["EntryFields"];
 export type Attachment = components["schemas"]["Attachment"];
 export type Timeline = components["schemas"]["Timeline"];
 export type TimelineItem = components["schemas"]["TimelineItem"];
+export type Progression = components["schemas"]["Progression"];
+export type Reward = components["schemas"]["Reward"];

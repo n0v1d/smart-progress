@@ -158,3 +158,10 @@ One file per `(instance_id, user_id)`.
 | `timer_state`     | the running focus timer                                                                                                |
 
 It contains no password or token. It is **not** encrypted: anyone who can read your OS user account can read your journal cache.
+
+## Built in M7 (`0007_progression.sql`)
+
+- `xp_transactions`: append only. The sum for a `source_key` is what that thing is worth now; undoing appends a negative row.
+- `user_achievements`: one row per user and code, with `revoked_at` when it stopped being true.
+- `rewards`: a title, a price and `claimed_at`.
+- `users.gamification`, `users.celebrated_at`, `journeys.size`.

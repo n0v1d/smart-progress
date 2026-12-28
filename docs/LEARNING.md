@@ -159,6 +159,12 @@ the old one only if that worked, so a broken backup cannot destroy good data.
 - **`UNION ALL`.** The timeline is one query that stacks rows from six tables into the same columns, then sorts and filters them together.
 - **`useSyncExternalStore`.** How React reads a value kept outside components, here the break timer in `localStorage`, and redraws when it changes.
 
+## Learned while building M7
+
+### A ledger instead of a counter
+
+A `total_xp` column has to be right after every edit and undo, in every code path. A ledger is a list of additions and corrections. To update it, work out what each thing *should* be worth, compare with the sum recorded for it, and append the difference. Running that twice adds nothing, which is called being **idempotent**.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

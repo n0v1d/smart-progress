@@ -16,6 +16,7 @@ const user = {
   active_limit: 1,
   theme: "system",
   freezes_per_month: 2,
+  gamification: false,
   onboarded_at: "2026-12-28T00:00:00Z",
 };
 

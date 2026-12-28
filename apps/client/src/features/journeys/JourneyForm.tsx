@@ -69,6 +69,7 @@ function startingValues(user: User, journey: Journey | undefined, idea: Idea | u
     accent: journey?.accent ?? idea?.accent ?? "indigo",
     startDate: journey?.start_date ?? "",
     deadline: journey?.deadline ?? "",
+    size: (journey?.size ?? "book") as Values["size"],
     links: journey?.links ?? idea?.links ?? [],
   };
 }
@@ -96,6 +97,7 @@ function toInput(values: Values, coverId: string | null): JourneyInput {
     cover_file_id: coverId,
     start_date: values.startDate || null,
     deadline: values.deadline || null,
+    size: values.size,
     links: values.links.filter((link) => link.url !== ""),
     unit_label: unit,
     start_value: asksStart(method) && values.start ? stored(values.start) : "0",
@@ -378,6 +380,15 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
             </Labelled>
             <Field id="start-date" label="Start date" type="date" {...form.register("startDate")} />
             <Field id="deadline" label="Deadline" type="date" {...form.register("deadline")} />
+            {user.gamification && (
+              <Labelled id="size" label="Finishing it is worth">
+                <Select id="size" {...form.register("size")}>
+                  <option value="book">A book · 250 XP</option>
+                  <option value="course">A course · 500 XP</option>
+                  <option value="project">A major project · 1000 XP</option>
+                </Select>
+              </Labelled>
+            )}
           </div>
 
           <fieldset style={accentStyle(accent)}>

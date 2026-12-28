@@ -145,6 +145,11 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::journal::remove_file))
         .routes(routes!(routes::journal::file))
         .routes(routes!(routes::journal::timeline))
+        .routes(routes!(routes::progression::show))
+        .routes(routes!(routes::progression::seen))
+        .routes(routes!(routes::progression::add_reward))
+        .routes(routes!(routes::progression::claim_reward))
+        .routes(routes!(routes::progression::delete_reward))
 }
 
 /// The OpenAPI document as formatted JSON.

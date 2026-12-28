@@ -20,6 +20,7 @@ pub struct JourneyRow {
     pub cover_file_id: Option<Uuid>,
     pub start_date: NaiveDate,
     pub deadline: Option<NaiveDate>,
+    pub size: String,
     pub completed_at: Option<DateTime<Utc>>,
     pub revision: i64,
 }
@@ -73,7 +74,7 @@ pub async fn list(
     sqlx::query_as(
         "SELECT j.id, j.name, j.description, j.motivation, j.next_action, j.icon, j.accent,
                 j.priority, j.status, c.name AS category, j.cover_file_id, j.start_date,
-                j.deadline, j.completed_at, j.revision
+                j.deadline, j.size, j.completed_at, j.revision
          FROM journeys j
          LEFT JOIN categories c ON c.user_id = j.user_id AND c.id = j.category_id
          WHERE j.user_id = $1 AND j.deleted_at IS NULL AND ($2::uuid IS NULL OR j.id = $2)

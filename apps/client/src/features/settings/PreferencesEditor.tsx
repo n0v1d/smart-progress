@@ -40,6 +40,7 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
       activeLimit: String(user.active_limit),
       theme: user.theme as PreferencesForm["theme"],
       freezesPerMonth: String(user.freezes_per_month),
+      gamification: user.gamification,
     },
   });
   const save = useMutation({
@@ -53,6 +54,7 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
             active_limit: values.activeLimit,
             theme: values.theme,
             freezes_per_month: values.freezesPerMonth,
+            gamification: values.gamification,
           },
         }),
       ),
@@ -156,6 +158,16 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
           <option value="dark">Dark</option>
         </Select>
       </div>
+
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" {...form.register("gamification")} />
+        <span>
+          <span className="font-semibold">Points, levels and achievements</span>
+          <span className="block text-muted text-xs">
+            Turning this off only hides them. Points are still counted.
+          </span>
+        </span>
+      </label>
 
       <ErrorNote error={save.error} />
       <div className="flex items-center gap-3">

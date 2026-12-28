@@ -57,6 +57,8 @@ pub struct JourneyInput {
     /// Today, when left out of a new journey.
     pub start_date: Option<NaiveDate>,
     pub deadline: Option<NaiveDate>,
+    /// `book`, `course` or `project`.
+    pub size: Option<String>,
     #[serde(default)]
     pub links: Vec<JourneyLink>,
     pub unit_label: String,
@@ -187,6 +189,10 @@ pub(super) fn details(input: JourneyInput) -> Result<Details, ApiError> {
         cover_file_id: input.cover_file_id,
         start_date: input.start_date,
         deadline: input.deadline,
+        size: input
+            .size
+            .map(|size| validate::choice("size", size, &["book", "course", "project"]))
+            .transpose()?,
         links,
         measure: measure(
             &input.unit_label,

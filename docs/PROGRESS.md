@@ -9,7 +9,30 @@
 | M4 Daily discipline | done: CI passes on macOS (both) and Windows; not yet deployed |
 | M5 Project management | built and tested on the Mac; not yet deployed |
 | M6 Focus and journal | built and tested on the Mac; not yet deployed |
-| M7 – M12 | not started |
+| M7 Gamification | built and tested on the Mac; not yet deployed |
+| M8 – M12 | not started |
+
+## M7 report (2026-12-28)
+
+**1. Implemented.** Points (XP) and levels, fourteen badges with progress, personal records, points history, personal rewards bought with points, a banner for what was just earned, a reward size on each journey, and a switch to hide it all.
+
+**2. Files.** Rules: `crates/domain/src/{xp,achievements}.rs`. Server: `migrations/0007_progression.sql`, `services/progression.rs`, `routes/progression.rs`, `tests/progression.rs`. UI: `features/progress/`.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 12. Rules: [CALCULATIONS.md](CALCULATIONS.md), section 9.
+
+**4. How it works.** The server works out what every day, session, entry, milestone and finished journey should be worth, compares that with the ledger and appends the difference.
+
+**5. Run locally.** [README](../README.md), unchanged.
+
+**6. Manual tests to try.** Meet a daily goal and open Achievements. Undo the entry and check the points go back. Add a cheap reward and claim it. Turn points off in Preferences.
+
+**7. Automated results.** See the M8 report, which covers both.
+
+**8. Limitations.** Points are counted when a screen that shows them is opened, so the history's order within a day follows that. Deleting a journey takes back its points. "N times a week" journeys earn no 30-day bonus.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M7".
+
+**10. Next.** M8: reminders, reports, predictions and charts.
 
 ## M6 report (2026-12-28)
 

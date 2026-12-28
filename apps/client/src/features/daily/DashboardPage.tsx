@@ -5,6 +5,7 @@ import { useFocusList } from "../focus/queries";
 import { accentStyle } from "../journeys/catalog";
 import { formatDay, formatMinutes, formatProgress, plural } from "../journeys/format";
 import { MomentumLine } from "../journeys/MomentumLine";
+import { useProgression } from "../progress/queries";
 import { Heatmap } from "./Heatmap";
 import { Loading } from "./Loading";
 import { useDashboard } from "./queries";
@@ -24,9 +25,24 @@ export function DashboardPage({ user }: { user: User }) {
         {hello}, {user.display_name}
       </h1>
       {dashboard.data && <p className="mb-6 text-muted">{formatDay(dashboard.data.date)}</p>}
+      {user.gamification && <LevelLine />}
       <Loading query={dashboard} />
       {dashboard.data && <Overview data={dashboard.data} weekStart={user.week_start} />}
     </>
+  );
+}
+
+function LevelLine() {
+  const { data } = useProgression();
+  if (!data) return null;
+  return (
+    <p className="mb-6 text-muted tabular-nums">
+      <Link to="/achievements" className="text-primary underline">
+        Level {data.level}
+      </Link>{" "}
+      · {data.xp_for_level - data.xp_into_level} XP to the next
+      {data.today_xp > 0 && ` · +${data.today_xp} today`}
+    </p>
   );
 }
 

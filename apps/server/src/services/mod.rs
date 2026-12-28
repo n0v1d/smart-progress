@@ -6,6 +6,7 @@ pub mod journal;
 pub mod journeys;
 pub mod judge;
 pub mod progress;
+pub mod progression;
 pub mod projects;
 pub mod timeline;
 pub mod write;
