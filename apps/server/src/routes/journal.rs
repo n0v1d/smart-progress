@@ -47,6 +47,8 @@ pub struct EntryFields {
     pub confidence: Option<i16>,
     /// Time spent, 1 to 1440.
     pub minutes: Option<i32>,
+    /// When it was written, if that was while offline. Ignored on edits.
+    pub at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -107,6 +109,7 @@ fn entry(input: EntryFields) -> Result<EntryInput, ApiError> {
         next_action: validate::text("next_action", &input.next_action, 0, 200, long)?,
         confidence: input.confidence,
         minutes: input.minutes,
+        at: input.at,
     };
     if checked.confidence.is_some_and(|c| !(1..=5).contains(&c)) {
         return Err(ApiError::field("confidence", "Choose 1 to 5."));

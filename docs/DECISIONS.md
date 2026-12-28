@@ -154,3 +154,11 @@ The required stack is unchanged.
 - A reminder is given to whichever device asks first.
 - Reminders are on by default with morning, streak and evening times, quiet from 22:00 to 07:00, at most five a day.
 - Charts use Recharts, from the agreed stack. Each has a table of the same figures.
+
+## 14. Decisions made while building M9
+
+- The queue replays ordinary requests instead of a separate `/sync/push`. Idempotency keys already exist, so there is one API to test.
+- No mirror of the database on the device: answers are kept as they were read and fetched again when the change counter moves. This replaces the planned `change_seq` pull.
+- A check every 10 seconds instead of a WebSocket. It works through any proxy and needs no new library.
+- Only work that is safe to delay is queued. Creating or editing journeys, settings and rewards need the server.
+- Offline previews leave streaks alone rather than guess them.

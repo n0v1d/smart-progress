@@ -283,6 +283,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/focus-sessions/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["record_focus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/focus-sessions/{id}": {
         parameters: {
             query?: never;
@@ -959,6 +975,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/cursor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sync_cursor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{id}": {
         parameters: {
             query?: never;
@@ -1140,6 +1172,13 @@ export interface components {
         CurrentFocus: {
             session?: components["schemas"]["FocusSession"] | null;
         };
+        Cursor: {
+            /**
+             * Format: int64
+             * @description Grows with every change to the user's journeys and work.
+             */
+            cursor: number;
+        };
         Dashboard: {
             /** @description Finished in the last 30 days. */
             completed: components["schemas"]["Named"][];
@@ -1266,6 +1305,11 @@ export interface components {
             platform: string;
         };
         EntryFields: {
+            /**
+             * Format: date-time
+             * @description When it was written, if that was while offline. Ignored on edits.
+             */
+            at?: string | null;
             /** @description Markdown. */
             body?: string;
             completed?: string;
@@ -1855,6 +1899,24 @@ export interface components {
             label: string;
             value: string;
         };
+        RecordFocus: {
+            /** Format: date-time */
+            ended_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            journey_id?: string | null;
+            mode: string;
+            note: string;
+            /** Format: int32 */
+            paused_seconds: number;
+            /** Format: int32 */
+            planned_minutes?: number | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: uuid */
+            task_id?: string | null;
+        };
         RefreshRequest: {
             refresh_token: string;
         };
@@ -2010,6 +2072,11 @@ export interface components {
             status: string;
         };
         StopFocus: {
+            /**
+             * Format: date-time
+             * @description When it stopped, if that was while offline.
+             */
+            at?: string | null;
             note?: string | null;
         };
         StoredFile: {
@@ -2055,6 +2122,11 @@ export interface components {
             weight: number;
         };
         TaskCompletion: {
+            /**
+             * Format: date-time
+             * @description When it was done, if that was while offline.
+             */
+            at?: string | null;
             done: boolean;
         };
         TaskFields: {
@@ -2887,6 +2959,39 @@ export interface operations {
             };
         };
     };
+    record_focus: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordFocus"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSession"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     correct_focus: {
         parameters: {
             query?: never;
@@ -2953,7 +3058,10 @@ export interface operations {
     };
     pause_focus: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description When it happened, if that was while offline. */
+                at?: string;
+            };
             header: {
                 "Idempotency-Key": string;
             };
@@ -2984,7 +3092,10 @@ export interface operations {
     };
     resume_focus: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description When it happened, if that was while offline. */
+                at?: string;
+            };
             header: {
                 "Idempotency-Key": string;
             };
@@ -4569,6 +4680,25 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sync_cursor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cursor"];
                 };
             };
         };

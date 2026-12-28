@@ -4,7 +4,7 @@ Momentum is a self-hosted desktop app (Tauri v2 + React) with a Rust/Axum/Postgr
 
 ## Current state
 
-M1 (foundation), M2 (accounts and onboarding), M3 (journeys and progress), M4 (daily discipline), M5 (project management), M6 (focus and journal), M7 (gamification) and M8 (reminders and analytics) are implemented. See `docs/PROGRESS.md`.
+M1 (foundation), M2 (accounts and onboarding), M3 (journeys and progress), M4 (daily discipline), M5 (project management), M6 (focus and journal), M7 (gamification), M8 (reminders and analytics) and M9 (offline and sync) are implemented. See `docs/PROGRESS.md`.
 
 The owner wants little interruption: work one milestone at a time, decide small things yourself, commit to `main` (no milestone branches) and push when a milestone or request is done, then report.
 

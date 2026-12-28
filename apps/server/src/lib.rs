@@ -135,6 +135,7 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::focus::current))
         .routes(routes!(routes::focus::list, routes::focus::start))
         .routes(routes!(routes::focus::correct, routes::focus::delete))
+        .routes(routes!(routes::focus::record))
         .routes(routes!(routes::focus::pause))
         .routes(routes!(routes::focus::resume))
         .routes(routes!(routes::focus::stop))
@@ -161,6 +162,7 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::reminders::read))
         .routes(routes!(routes::reminders::read_all))
         .routes(routes!(routes::reminders::snooze))
+        .routes(routes!(routes::sync::cursor))
         .routes(routes!(routes::reports::show))
         .routes(routes!(routes::reports::forecast))
 }

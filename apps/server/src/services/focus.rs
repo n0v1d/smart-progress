@@ -14,7 +14,7 @@ use crate::{
     extract::Operation,
     services::{
         journeys as journey_rules, progress,
-        write::{Begin, Saved, Write},
+        write::{Begin, Saved, Write, when},
     },
 };
 
@@ -188,16 +188,9 @@ pub struct Start {
     pub planned_s: Option<i32>,
 }
 
-pub async fn start(
-    pool: &PgPool,
-    user_id: Uuid,
-    op: &Operation,
-    input: Start,
-) -> Result<Saved, ApiError> {
-    let mut write = match Write::begin(pool, user_id, op).await? {
-        Begin::Repeat(saved) => return Ok(saved),
-        Begin::New(write) => write,
-    };
+/// The journey a new session belongs to, checked to be the user's.
+async fn owner(write: &mut Write<'_>, input: &Start) -> Result<Option<Uuid>, ApiError> {
+    let user_id = write.user_id;
     let journey_id = match input.task_id {
         // A task says which journey it belongs to.
         Some(task) => {
@@ -221,6 +214,20 @@ pub async fn start(
     {
         return Err(ApiError::NotFound);
     }
+    Ok(journey_id)
+}
+
+pub async fn start(
+    pool: &PgPool,
+    user_id: Uuid,
+    op: &Operation,
+    input: Start,
+) -> Result<Saved, ApiError> {
+    let mut write = match Write::begin(pool, user_id, op).await? {
+        Begin::Repeat(saved) => return Ok(saved),
+        Begin::New(write) => write,
+    };
+    let journey_id = owner(&mut write, &input).await?;
     let running: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM focus_sessions
              WHERE user_id = $1 AND ended_at IS NULL AND deleted_at IS NULL)",
@@ -268,13 +275,14 @@ pub async fn change(
     op: &Operation,
     id: Uuid,
     change: Change,
+    at: Option<DateTime<Utc>>,
 ) -> Result<Saved, ApiError> {
     let mut write = match Write::begin(pool, user_id, op).await? {
         Begin::Repeat(saved) => return Ok(saved),
         Begin::New(write) => write,
     };
     let row = find(&mut write.tx, user_id, id).await?;
-    let now = Utc::now();
+    let now = when("at", at)?.max(row.started_at);
     let running = row.ended_at.is_none();
     match change {
         Change::Pause if running && row.paused_at.is_none() => {
@@ -342,6 +350,88 @@ pub async fn change(
     }
     let session = find(&mut write.tx, user_id, id).await?.view(now);
     write.finish(axum::http::StatusCode::OK, &session).await
+}
+
+/// A session that ran from start to end on a device without a connection.
+pub struct Recorded {
+    pub id: Uuid,
+    pub start: Start,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: DateTime<Utc>,
+    pub paused_s: i32,
+    pub note: String,
+}
+
+/// Kept even if another timer ran at the same time: both happened as far as
+/// their devices know, and the user can correct either.
+pub async fn record(
+    pool: &PgPool,
+    user_id: Uuid,
+    op: &Operation,
+    input: Recorded,
+) -> Result<Saved, ApiError> {
+    let mut write = match Write::begin(pool, user_id, op).await? {
+        Begin::Repeat(saved) => return Ok(saved),
+        Begin::New(write) => write,
+    };
+    let journey_id = owner(&mut write, &input.start).await?;
+    let started_at = when("started_at", Some(input.started_at))?;
+    let ended_at = when("ended_at", Some(input.ended_at))?;
+    if ended_at < started_at || input.paused_s < 0 {
+        return Err(ApiError::field(
+            "ended_at",
+            "It cannot end before it starts.",
+        ));
+    }
+    let clock = Clock {
+        started_at,
+        paused_s: input.paused_s.into(),
+        paused_at: None,
+        planned_s: input.start.planned_s.map(Into::into),
+    };
+    let seconds = clock.elapsed(ended_at);
+    let user = users::get(&mut *write.tx, user_id).await?;
+    let zone = journey_rules::timezone(&user.timezone)?;
+    let event = credit(
+        &mut write,
+        journey_id,
+        focus::minutes(seconds),
+        ended_at,
+        &input.note,
+        None,
+    )
+    .await?;
+    let inserted = sqlx::query(
+        "INSERT INTO focus_sessions (id, user_id, journey_id, task_id, mode, planned_s,
+             started_at, paused_s, ended_at, duration_s, local_date, note, event_id, change_seq)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind(input.id)
+    .bind(user_id)
+    .bind(journey_id)
+    .bind(input.start.task_id)
+    .bind(&input.start.mode)
+    .bind(input.start.planned_s)
+    .bind(started_at)
+    .bind(input.paused_s)
+    .bind(ended_at)
+    .bind(i32::try_from(seconds).unwrap_or(0))
+    .bind(ended_at.with_timezone(&zone).date_naive())
+    .bind(&input.note)
+    .bind(event)
+    .bind(write.seq)
+    .execute(&mut *write.tx)
+    .await?;
+    if inserted.rows_affected() == 0 {
+        return Err(ApiError::field("id", "That session already exists."));
+    }
+    let session = find(&mut write.tx, user_id, input.id)
+        .await?
+        .view(Utc::now());
+    write
+        .finish(axum::http::StatusCode::CREATED, &session)
+        .await
 }
 
 /// Adds the minutes to the journey's time measure, if it has one.

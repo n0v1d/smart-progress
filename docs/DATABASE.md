@@ -148,16 +148,15 @@ Either all of it happens or none of it does.
 
 ## 6. Client SQLite
 
-One file per `(instance_id, user_id)`.
+One file per `(instance_id, user_id)` in the app's data folder. Created in code with `CREATE TABLE IF NOT EXISTS`.
 
-| Table             | Purpose                                                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `cached_entities` | type, id, revision, JSON payload                                                                                       |
-| `outbox`          | op_id, type, payload, base_revision, state (`pending`/`sending`/`conflict`/`failed`), attempts, last_error, created_at |
-| `sync_state`      | cursor, last_synced_at                                                                                                 |
-| `timer_state`     | the running focus timer                                                                                                |
+| Table       | Purpose                                                                        |
+| ----------- | ------------------------------------------------------------------------------ |
+| `responses` | path, the server's answer (JSON), when it was read                             |
+| `outbox`    | order, idempotency key, the request, a label, `pending`/`conflict`/`failed`    |
+| `notes`     | the last change cursor seen, and a focus timer running without the server      |
 
-It contains no password or token. It is **not** encrypted: anyone who can read your OS user account can read your journal cache.
+It contains no password or token. It is **not** encrypted: anyone who can read your OS user account can read your kept journal.
 
 ## Built in M7 (`0007_progression.sql`)
 

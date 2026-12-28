@@ -17,7 +17,7 @@ use crate::{
     extract::Operation,
     services::{
         journeys as journey_rules,
-        write::{Begin, Saved, Write},
+        write::{Begin, Saved, Write, when},
     },
 };
 
@@ -73,6 +73,8 @@ pub struct EntryInput {
     pub next_action: String,
     pub confidence: Option<i16>,
     pub minutes: Option<i32>,
+    /// Only read when the entry is created.
+    pub at: Option<DateTime<Utc>>,
 }
 
 const SELECT: &str = "SELECT e.id, e.journey_id, j.name AS journey_name, e.completed, e.learned,
@@ -190,7 +192,7 @@ pub async fn create(
     check_journey(&mut write, input.journey_id).await?;
     let user = users::get(&mut *write.tx, user_id).await?;
     let zone = journey_rules::timezone(&user.timezone)?;
-    let now = Utc::now();
+    let now = when("at", input.at)?;
     let id = Uuid::now_v7();
     sqlx::query(
         "INSERT INTO journal_entries (id, user_id, journey_id, completed, learned, problems,

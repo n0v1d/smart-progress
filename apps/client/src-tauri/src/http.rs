@@ -25,7 +25,7 @@ pub struct Meta {
     pub registration_open: bool,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ApiRequest {
     pub method: String,
     pub path: String,
@@ -67,6 +67,10 @@ pub enum HttpError {
     TooLarge,
     #[error("The app tried to send an invalid request.")]
     BadRequest,
+    #[error("You're offline. This needs the server.")]
+    Offline,
+    #[error("Could not use this computer's offline copy. ({0})")]
+    Cache(String),
     #[error("Sign in again.")]
     SignedOut,
     #[error(
@@ -94,6 +98,8 @@ impl HttpError {
             Self::TooLarge => "too_large",
             Self::BadRequest => "bad_request",
             Self::SignedOut => "signed_out",
+            Self::Offline => "offline",
+            Self::Cache(_) => "offline_copy",
             Self::DifferentServer => "different_server",
             Self::Rejected { code, .. } => code,
             Self::Storage(_) => "credential_store",

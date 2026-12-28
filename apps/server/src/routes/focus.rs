@@ -4,6 +4,7 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
+use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
@@ -14,7 +15,7 @@ use crate::{
     error::{ApiError, Problem},
     extract::{Auth, Keyed, Operation},
     services::{
-        focus::{self, Change, CurrentFocus, FocusList, FocusSession, Start},
+        focus::{self, Change, CurrentFocus, FocusList, FocusSession, Recorded, Start},
         write::Saved,
     },
 };
@@ -34,6 +35,29 @@ pub struct StartFocus {
 #[serde(deny_unknown_fields)]
 pub struct StopFocus {
     pub note: Option<String>,
+    /// When it stopped, if that was while offline.
+    pub at: Option<DateTime<Utc>>,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct At {
+    /// When it happened, if that was while offline.
+    pub at: Option<DateTime<Utc>>,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecordFocus {
+    pub id: Uuid,
+    pub journey_id: Option<Uuid>,
+    pub task_id: Option<Uuid>,
+    pub mode: String,
+    pub planned_minutes: Option<i32>,
+    pub started_at: DateTime<Utc>,
+    pub ended_at: DateTime<Utc>,
+    pub paused_seconds: i32,
+    pub note: String,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -59,6 +83,53 @@ fn note(text: &str) -> Result<String, ApiError> {
         2000,
         "Keep the note under 2000 characters.",
     )
+}
+
+fn length(mode: String, minutes: Option<i32>) -> Result<(String, Option<i32>), ApiError> {
+    let mode = validate::choice("mode", mode, &["pomodoro", "countdown", "stopwatch"])?;
+    let planned_s = match (mode.as_str(), minutes) {
+        ("stopwatch", None) => None,
+        ("stopwatch", Some(_)) | (_, None) => {
+            return Err(ApiError::field(
+                "planned_minutes",
+                "A stopwatch has no length; the other timers need one.",
+            ));
+        }
+        (_, Some(minutes)) if (1..=720).contains(&minutes) => Some(minutes * 60),
+        _ => {
+            return Err(ApiError::field(
+                "planned_minutes",
+                "Choose 1 to 720 minutes.",
+            ));
+        }
+    };
+    Ok((mode, planned_s))
+}
+
+#[utoipa::path(post, operation_id = "record_focus", path = "/api/v1/focus-sessions/record",
+    tag = "focus", request_body = RecordFocus, params(("Idempotency-Key" = Uuid, Header)),
+    responses((status = 201, body = FocusSession),
+              (status = 422, body = Problem, content_type = "application/problem+json")))]
+pub async fn record(
+    State(state): State<AppState>,
+    auth: Auth,
+    Keyed { op, body }: Keyed<RecordFocus>,
+) -> Result<Saved, ApiError> {
+    let (mode, planned_s) = length(body.mode, body.planned_minutes)?;
+    let input = Recorded {
+        id: body.id,
+        start: Start {
+            journey_id: body.journey_id,
+            task_id: body.task_id,
+            mode,
+            planned_s,
+        },
+        started_at: body.started_at,
+        ended_at: body.ended_at,
+        paused_s: body.paused_seconds,
+        note: note(&body.note)?,
+    };
+    focus::record(&state.pool, auth.user_id, &op, input).await
 }
 
 #[utoipa::path(get, operation_id = "current_focus", path = "/api/v1/focus-sessions/current",
@@ -91,23 +162,7 @@ pub async fn start(
     auth: Auth,
     Keyed { op, body }: Keyed<StartFocus>,
 ) -> Result<Saved, ApiError> {
-    let mode = validate::choice("mode", body.mode, &["pomodoro", "countdown", "stopwatch"])?;
-    let planned_s = match (mode.as_str(), body.planned_minutes) {
-        ("stopwatch", None) => None,
-        ("stopwatch", Some(_)) | (_, None) => {
-            return Err(ApiError::field(
-                "planned_minutes",
-                "A stopwatch has no length; the other timers need one.",
-            ));
-        }
-        (_, Some(minutes)) if (1..=720).contains(&minutes) => Some(minutes * 60),
-        _ => {
-            return Err(ApiError::field(
-                "planned_minutes",
-                "Choose 1 to 720 minutes.",
-            ));
-        }
-    };
+    let (mode, planned_s) = length(body.mode, body.planned_minutes)?;
     let input = Start {
         journey_id: body.journey_id,
         task_id: body.task_id,
@@ -118,29 +173,31 @@ pub async fn start(
 }
 
 #[utoipa::path(post, operation_id = "pause_focus", path = "/api/v1/focus-sessions/{id}/pause",
-    tag = "focus", params(("id" = Uuid, Path), ("Idempotency-Key" = Uuid, Header)),
+    tag = "focus", params(("id" = Uuid, Path), At, ("Idempotency-Key" = Uuid, Header)),
     responses((status = 200, body = FocusSession),
               (status = 404, body = Problem, content_type = "application/problem+json")))]
 pub async fn pause(
     State(state): State<AppState>,
     auth: Auth,
     Path(id): Path<Uuid>,
+    Query(query): Query<At>,
     op: Operation,
 ) -> Result<Saved, ApiError> {
-    focus::change(&state.pool, auth.user_id, &op, id, Change::Pause).await
+    focus::change(&state.pool, auth.user_id, &op, id, Change::Pause, query.at).await
 }
 
 #[utoipa::path(post, operation_id = "resume_focus", path = "/api/v1/focus-sessions/{id}/resume",
-    tag = "focus", params(("id" = Uuid, Path), ("Idempotency-Key" = Uuid, Header)),
+    tag = "focus", params(("id" = Uuid, Path), At, ("Idempotency-Key" = Uuid, Header)),
     responses((status = 200, body = FocusSession),
               (status = 404, body = Problem, content_type = "application/problem+json")))]
 pub async fn resume(
     State(state): State<AppState>,
     auth: Auth,
     Path(id): Path<Uuid>,
+    Query(query): Query<At>,
     op: Operation,
 ) -> Result<Saved, ApiError> {
-    focus::change(&state.pool, auth.user_id, &op, id, Change::Resume).await
+    focus::change(&state.pool, auth.user_id, &op, id, Change::Resume, query.at).await
 }
 
 #[utoipa::path(post, operation_id = "stop_focus", path = "/api/v1/focus-sessions/{id}/stop",
@@ -155,7 +212,15 @@ pub async fn stop(
     Keyed { op, body }: Keyed<StopFocus>,
 ) -> Result<Saved, ApiError> {
     let note = body.note.as_deref().map(note).transpose()?;
-    focus::change(&state.pool, auth.user_id, &op, id, Change::Stop { note }).await
+    focus::change(
+        &state.pool,
+        auth.user_id,
+        &op,
+        id,
+        Change::Stop { note },
+        body.at,
+    )
+    .await
 }
 
 #[utoipa::path(put, operation_id = "correct_focus", path = "/api/v1/focus-sessions/{id}",

@@ -137,6 +137,7 @@ async fn fake_server() -> (ServerConfig, Arc<StdMutex<Fake>>) {
         instance_id: "one".into(),
         allow_insecure: false,
         device_id: None,
+        user_id: None,
     };
     (config, fake)
 }
@@ -291,6 +292,7 @@ async fn works_against_a_real_server() {
         instance_id: meta.instance_id,
         allow_insecure: false,
         device_id: None,
+        user_id: None,
     };
     let device = json!({ "name": "Test", "platform": "other", "app_version": "0.1.0" });
     let credentials = json!({ "email": "e2e@momentum.test", "password": "e2e-only-password" });

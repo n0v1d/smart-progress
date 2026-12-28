@@ -90,8 +90,8 @@ The background worker is a set of Tokio tasks inside the API process. Jobs take 
 | ------------- | -------------------------------------------------- | ----------- |
 | `http`        | request proxy, single-flight token refresh         | M1, M2      |
 | `credentials` | refresh token in Keychain / Credential Manager     | M2          |
-| `cache`       | SQLite read cache, one file per server and account | M9          |
-| `sync`        | outbox, push, pull, WebSocket listener             | M9          |
+| `offline`     | kept answers, queue, previews, local timer         | M9          |
+| `sync`        | the 10-second send-and-check thread                | M9          |
 | `timer`       | counts on for the tray and the end notification    | M6          |
 | `platform/`   | tray, menu, notifications, autostart, deep links   | M6, M8, M10 |
 
@@ -201,7 +201,7 @@ sequenceDiagram
 
 Without these, adding offline support in M9 would mean rewriting M3–M8.
 
-### M9 design
+### As built in M9
 
 ```mermaid
 sequenceDiagram
@@ -210,33 +210,25 @@ sequenceDiagram
   participant DB as SQLite
   participant S as Server
   UI->>Core: log +1 video
-  Core->>DB: insert outbox op, apply provisional state (one transaction)
-  Core-->>UI: updated view, "Pending changes"
-  Core->>S: POST /sync/push [ops]
-  S->>S: skip known op ids, apply in a transaction, recompute
-  S-->>Core: result per op: applied / duplicate / conflict / rejected
-  Core->>S: GET /sync/changes?cursor=N
-  S-->>Core: changed rows + tombstones + new cursor
-  Core->>DB: apply, rebuild provisional state from remaining ops
-  Core-->>UI: "All changes saved"
+  Core->>S: POST /progress-events (when it happened written in)
+  S--xCore: unreachable
+  Core->>DB: queue the request, update the kept answers
+  Core-->>UI: the journey as it will be, "1 waiting"
+  Core->>S: the same request, same idempotency key, later
+  Core->>S: GET /sync/cursor
+  Core->>S: GET the screens' data again if anything changed
 ```
 
-| Operation                          | Concurrent edit behaviour                                            |
-| ---------------------------------- | -------------------------------------------------------------------- |
-| `progress.add` (+1)                | always applies; additions commute                                    |
-| `progress.set` (now on page 125)   | carries the metric's base revision; stale → **conflict**, you choose |
-| `progress.correct`                 | same as `set`                                                        |
-| task complete, journal create      | idempotent; applies                                                  |
-| journey or task field edit         | per field; same field changed on both sides → conflict               |
-| edit of a deleted record           | conflict, offering restore or discard                                |
-| focus sessions overlapping in time | both kept, flagged for you to fix                                    |
+- **Kept answers:** every successful `GET` is stored. The main screens are fetched ahead, so they open without the server even if not visited.
+- **Queue:** progress (and undoing a queued entry), task ticks, journal entries and the focus timer. It is sent oldest first and stops at the first network failure. Everything else says it needs the server.
+- **No second API:** the queue replays ordinary requests. Their idempotency keys make repeats harmless.
+- **Previews:** only the totals, percentages, today's figure, ticks and entries the change touches, using `crates/domain`. Streaks and grouping wait for the server.
+- **Conflicts:** "add" always applies. A "set total" carries the revision it was based on; if the total moved elsewhere you choose to keep yours or discard it.
+- **Timer started offline:** it runs on the device and arrives as one finished session (`POST /focus-sessions/record`), even if another device ran a timer then.
+- **Noticing changes:** every 10 seconds the core asks `GET /sync/cursor`, the user's change counter.
+- Failed changes are never discarded automatically. One file per installation and account. Signing out removes what was read and keeps what was not sent.
 
-- The change cursor is a **per-user sequence** incremented inside the writing transaction. A plain global sequence can commit out of order and silently skip rows.
-- The WebSocket only says "something changed"; the client then pulls. Data has one path, so a missed message is harmless.
-- Failed operations are never discarded automatically. They stay visible with retry and discard actions.
-- Cache files are keyed by `(instance_id, user_id)`. Changing server or account opens a different file; you are warned if the old one still has pending changes.
-
-Status shown in the UI: Connected · Offline · Syncing · All changes saved · Pending changes · Conflict detected.
+Status shown in the UI: Saved · Syncing · Offline · to sort out.
 
 ## 8. Security baseline
 

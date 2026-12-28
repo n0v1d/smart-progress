@@ -56,6 +56,8 @@ pub struct UpdateTask {
 #[serde(deny_unknown_fields)]
 pub struct TaskCompletion {
     pub done: bool,
+    /// When it was done, if that was while offline.
+    pub at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -177,7 +179,7 @@ pub async fn complete_task(
     Path(id): Path<Uuid>,
     Keyed { op, body }: Keyed<TaskCompletion>,
 ) -> Result<Saved, ApiError> {
-    projects::complete_task(&state.pool, auth.user_id, &op, id, body.done).await
+    projects::complete_task(&state.pool, auth.user_id, &op, id, body.done, body.at).await
 }
 
 #[utoipa::path(delete, operation_id = "delete_task", path = "/api/v1/tasks/{id}", tag = "tasks",

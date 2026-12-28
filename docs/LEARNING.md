@@ -175,6 +175,20 @@ Each reminder has a key such as `streak:2026-12-28`. The table allows a key only
 
 `UPDATE … WHERE delivered_device_id IS NULL RETURNING …` both chooses rows and marks them taken in one statement. PostgreSQL locks each row while it changes, so a second device sees it as taken.
 
+## Learned while building M9
+
+### An outbox
+
+A change made offline is saved as the exact request it would have sent, then sent later. The idempotency key goes with it, so if the first try did arrive and only the answer was lost, the server recognises it.
+
+### Why the time is written down first
+
+The server would otherwise date a change when it arrives, which may be days later. Writing the time into the request before the first try means every try says the same thing.
+
+### A trait to stand in for the network
+
+The offline code talks to a `Remote` trait. The app gives it the real server; tests give it a pretend one that can be switched off.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

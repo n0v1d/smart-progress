@@ -51,6 +51,8 @@ pub enum Status {
     /// Signed in as far as this device knows, but the server cannot confirm it.
     Offline {
         message: String,
+        /// From the offline copy, so the app can still be used.
+        user: Option<Value>,
     },
 }
 
@@ -109,11 +111,13 @@ impl Session {
             },
             Ok(response) => Status::Offline {
                 message: rejection(&response).to_string(),
+                user: None,
             },
             Err(HttpError::SignedOut) => Status::SignedOut,
             Err(error @ HttpError::Storage(_)) => return Err(error),
             Err(error) => Status::Offline {
                 message: error.to_string(),
+                user: None,
             },
         })
     }

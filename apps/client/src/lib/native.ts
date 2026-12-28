@@ -39,7 +39,7 @@ export const forgetServer = () => invoke<void>("forget_server");
 export type AuthStatus =
   | { state: "signed_out" }
   | { state: "signed_in"; user: User }
-  | { state: "offline"; message: string };
+  | { state: "offline"; message: string; user?: User | null };
 
 export interface NewAccount {
   email: string;
@@ -75,3 +75,25 @@ export const setTimer = (timer: TrayTimer | null) => invoke<void>("set_timer", {
 /** Saves into the Downloads folder and returns the name it was saved under. */
 export const saveDownload = (name: string, data: string) =>
   invoke<string>("save_download", { name, data });
+
+/** A change made here that the server has not accepted yet. */
+export interface Waiting {
+  id: string;
+  label: string;
+  state: "pending" | "conflict" | "failed";
+  message?: string | null;
+}
+
+export interface Sync {
+  online: boolean;
+  waiting: Waiting[];
+  /** Grows when what is on screen may be out of date. */
+  version: number;
+}
+
+export const syncStatus = () => invoke<Sync | null>("sync_status");
+
+export const syncResolve = (id: string, action: "retry" | "discard" | "overwrite") =>
+  invoke<void>("sync_resolve", { id, action });
+
+export const syncNow = () => invoke<void>("sync_now");

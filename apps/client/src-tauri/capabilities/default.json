@@ -15,6 +15,9 @@
     "allow-sign-out",
     "allow-set-timer",
     "allow-save-download",
+    "allow-sync-status",
+    "allow-sync-resolve",
+    "allow-sync-now",
     "core:window:allow-set-theme",
     {
       "identifier": "opener:allow-open-url",

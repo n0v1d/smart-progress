@@ -37,13 +37,12 @@ import { ReportsPage } from "../reports/ReportsPage";
 import { AccountPage } from "../settings/AccountPage";
 import { DevicesPage } from "../settings/DevicesPage";
 import { PreferencesEditor } from "../settings/PreferencesEditor";
+import { SyncBadge } from "../sync/SyncBadge";
 import { TimelinePage } from "../timeline/TimelinePage";
 
 interface Props {
   user: User;
   config: ServerConfig;
-  /** Set while the server cannot be reached. */
-  offline: string | undefined;
   onUser: (user: User) => void;
   onSignedOut: () => void;
   onDisconnected: () => void;
@@ -67,7 +66,7 @@ const SECTIONS = [
   { path: "/server", label: "Server", icon: Server },
 ];
 
-export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconnected }: Props) {
+export function AppShell({ user, config, onUser, onSignedOut, onDisconnected }: Props) {
   return (
     <MemoryRouter>
       <div className="flex h-screen">
@@ -95,12 +94,7 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
             ),
           )}
           <TimerSync />
-          {offline && (
-            <p role="status" className="mt-auto flex items-center gap-2 px-2 text-muted text-xs">
-              <span className="size-2 rounded-full bg-danger" />
-              Offline
-            </p>
-          )}
+          <SyncBadge />
         </nav>
 
         <main className="min-w-0 flex-1 overflow-y-auto p-8">

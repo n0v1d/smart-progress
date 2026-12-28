@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use axum::http::StatusCode;
-use chrono::{NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use momentum_domain::{progress, tasks, tracking::Method};
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::Serialize;
@@ -22,7 +22,7 @@ use crate::{
     extract::Operation,
     services::{
         journeys::{self, Journey},
-        write::{Begin, Saved, Write},
+        write::{Begin, Saved, Write, when},
     },
 };
 
@@ -324,6 +324,7 @@ pub async fn complete_task(
     op: &Operation,
     task_id: Uuid,
     done: bool,
+    at: Option<DateTime<Utc>>,
 ) -> Result<Saved, ApiError> {
     let mut write = match Write::begin(pool, user_id, op).await? {
         Begin::Repeat(saved) => return Ok(saved),
@@ -345,7 +346,11 @@ pub async fn complete_task(
         if done && !tasks::blocked_by(&tree, index).is_empty() {
             return Err(ApiError::Blocked);
         }
-        let today = local_today(&mut write).await?;
+        let at = when("at", at)?;
+        let user = users::get(&mut *write.tx, user_id).await?;
+        let today = at
+            .with_timezone(&journeys::timezone(&user.timezone)?)
+            .date_naive();
         sqlx::query(
             "UPDATE tasks SET completed_at = $3, completed_on = $4, revision = revision + 1,
                  change_seq = $5, updated_at = now()
@@ -353,7 +358,7 @@ pub async fn complete_task(
         )
         .bind(user_id)
         .bind(task_id)
-        .bind(done.then(Utc::now))
+        .bind(done.then_some(at))
         .bind(done.then_some(today))
         .bind(write.seq)
         .execute(&mut *write.tx)

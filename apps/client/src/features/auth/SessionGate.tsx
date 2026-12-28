@@ -37,7 +37,11 @@ export function SessionGate({
   if (status?.state === "signed_in" && status.user !== known) setKnown(status.user);
   if (status?.state === "signed_out" && known) setKnown(undefined);
   const user =
-    status?.state === "signed_in" ? status.user : status?.state === "offline" ? known : undefined;
+    status?.state === "signed_in"
+      ? status.user
+      : status?.state === "offline"
+        ? (known ?? status.user ?? undefined)
+        : undefined;
 
   // First run: preferences, then the first journey.
   const [preferencesDone, setPreferencesDone] = useState(false);
@@ -84,7 +88,6 @@ export function SessionGate({
       <AppShell
         user={user}
         config={config}
-        offline={status?.state === "offline" ? status.message : undefined}
         onUser={onUser}
         onSignedOut={onSignedOut}
         onDisconnected={leave}

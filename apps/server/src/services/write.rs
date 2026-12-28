@@ -6,6 +6,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use chrono::{DateTime, TimeDelta, Utc};
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::{PgPool, Postgres, Transaction};
@@ -27,6 +28,20 @@ impl IntoResponse for Saved {
             (self.status, Json(self.body)).into_response()
         }
     }
+}
+
+/// When something happened, as told by a device that may have been offline.
+/// Trusted within limits: not ahead of the clock, and not from long ago.
+pub fn when(field: &'static str, at: Option<DateTime<Utc>>) -> Result<DateTime<Utc>, ApiError> {
+    let now = Utc::now();
+    let Some(at) = at else { return Ok(now) };
+    if momentum_domain::events::too_far_ahead(at, now) {
+        return Err(ApiError::field(field, "That time is in the future."));
+    }
+    if at < now - TimeDelta::days(365) {
+        return Err(ApiError::field(field, "That was more than a year ago."));
+    }
+    Ok(at)
 }
 
 pub enum Begin<'a> {

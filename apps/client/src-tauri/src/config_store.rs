@@ -18,6 +18,9 @@ pub struct ServerConfig {
     /// The id the server gave this device, so signing in again does not add another.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device_id: Option<String>,
+    /// Who last signed in here, which says whose offline copy to open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<String>,
 }
 
 pub struct ConfigStore {
@@ -82,6 +85,7 @@ mod tests {
             instance_id: "abc".into(),
             allow_insecure: false,
             device_id: Some("device".into()),
+            user_id: Some("user".into()),
         };
 
         ConfigStore::load(directory.clone())

@@ -13,6 +13,9 @@ fn main() {
         "sign_out",
         "set_timer",
         "save_download",
+        "sync_status",
+        "sync_resolve",
+        "sync_now",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

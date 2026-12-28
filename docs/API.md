@@ -114,7 +114,7 @@ errors. Repeating a key returns the first answer; reusing it for a different req
 | `GET /xp` · `GET /achievements` · `GET /rewards` · `POST` · `PATCH` · `POST /rewards/{id}/redeem`                        | 7   |
 | `GET /reminders` · `PUT /reminders/{id}` · `GET /notifications` · `POST /notifications/{id}/read` · `/snooze` · `/claim` | 8   |
 | `GET /analytics/summary?period&date` · `GET /analytics/trends` · `GET /reports/{weekly\|monthly}/{date}`                 | 8   |
-| `POST /sync/push` · `GET /sync/changes?cursor` · `GET /ws`                                                               | 9   |
+| `GET /sync/cursor` · `POST /focus-sessions/record`                                                               | 9   |
 | `GET /export` (everything, as a zip)                                                                                     | 11  |
 
 `POST /notifications/{id}/claim` lets only one of your devices show a given notification.
@@ -153,3 +153,4 @@ CI regenerates both and fails if the committed files differ. Zod schemas validat
 - `GET /progression` first brings the point ledger and achievements up to date, then returns the level, badges, records, history, rewards and what has not been celebrated. Calculating twice adds nothing.
 - Claiming a reward fails with `not_enough_xp`. A claimed reward cannot be removed. `PATCH /me` accepts `gamification`; journeys accept `size` (`book`, `course`, `project`).
 - `POST /notifications/deliver` returns what the calling device should show and reserves it for that device. Call `/shown` afterwards. Unacknowledged reservations are released after 10 minutes. These calls, reading, and saving settings are safe to repeat without an `Idempotency-Key`; snoozing takes one.
+- For work done offline, `POST /tasks/{id}/completion`, `POST /journal` and `POST /focus-sessions/{id}/stop` accept `at`; pause and resume accept `?at=`. It may not be in the future or more than a year old.

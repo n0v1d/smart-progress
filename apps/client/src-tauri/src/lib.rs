@@ -2,10 +2,12 @@ mod commands;
 mod config_store;
 mod downloads;
 mod http;
+mod offline;
 mod platform;
 mod reminders;
 mod server_url;
 mod session;
+mod sync;
 mod timer;
 
 use tauri::Manager;
@@ -25,9 +27,11 @@ pub fn run() {
             app.manage(config_store::ConfigStore::load(directory));
             app.manage(http::Api::new()?);
             app.manage(session::Session::new(platform::credential_store()));
+            app.manage(offline::Offline::new(app.path().app_data_dir()?));
             app.manage(timer::TimerState::default());
             platform::tray::start(app)?;
             reminders::start(app.handle().clone());
+            sync::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -42,6 +46,9 @@ pub fn run() {
             commands::sign_out,
             commands::set_timer,
             commands::save_download,
+            commands::sync_status,
+            commands::sync_resolve,
+            commands::sync_now,
         ])
         .run(tauri::generate_context!());
 

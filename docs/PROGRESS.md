@@ -11,7 +11,36 @@
 | M6 Focus and journal | built and tested on the Mac; not yet deployed |
 | M7 Gamification | built and tested on the Mac; not yet deployed |
 | M8 Reminders and analytics | built and tested on the Mac; not yet deployed |
-| M9 – M12 | not started |
+| M9 Offline and sync | built and tested on the Mac; not yet deployed |
+| M10 – M12 | not started |
+
+## M9 report (2026-12-28)
+
+**1. Implemented.** An offline copy per account; logging progress (and undoing it), ticking tasks, journal entries and the focus timer without the server; a queue sent in order when it returns; previews of the changed figures; conflicts you resolve; a sync indicator; changes from other devices appearing within seconds.
+
+**2. Files.** Core: `src-tauri/src/offline/{mod,store,preview,timer,tests}.rs`, `sync.rs`. Server: `routes/sync.rs`, `POST /focus-sessions/record`, optional times on tasks, journal and focus. UI: `features/sync/`.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 14.
+
+**4. How it works.** [ARCHITECTURE.md](ARCHITECTURE.md), section 7.
+
+**5. Run locally.** [README](../README.md), unchanged. The server must be updated together with the app.
+
+**6. Manual tests to try.** Stop the server. Log a page, tick a task, run a short focus session, write an entry. See "Offline · n waiting". Start the server and watch it clear. Change the same "total" on two devices while one is offline.
+
+**7. Automated results.** 168 Rust tests (3 need a running server or the Keychain and are skipped by default) and 41 UI tests pass on the Mac. The skipped offline test was also run against the demo server and passed: five changes made offline arrived once, in order. Not seen in the installed app, nor run on Windows apart from CI.
+
+**8. Limitations.**
+
+- Creating and editing journeys, settings, rewards and attachments need the server.
+- Streaks, groups and reports do not change until the server is reached.
+- A day that ends while offline is not rolled over until reconnection.
+- Attachments are not kept for offline use.
+- The offline copy is not encrypted.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M9".
+
+**10. Next.** M10: native polish.
 
 ## M8 report (2026-12-28)
 

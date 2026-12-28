@@ -12,6 +12,7 @@ use crate::{
     config_store::{ConfigStore, ServerConfig},
     downloads,
     http::{self, Api, ApiRequest, ApiResponse, HttpError, Meta},
+    offline::{Live, Offline, SyncStatus},
     platform,
     server_url::{self, UrlError},
     session::{Session, Status},
@@ -102,6 +103,7 @@ pub async fn save_server(
         instance_id: checked.meta.instance_id,
         allow_insecure,
         device_id: None,
+        user_id: None,
     };
     store.set(config.clone())?;
     Ok(config)
@@ -113,9 +115,11 @@ pub async fn forget_server(
     api: State<'_, Api>,
     store: State<'_, ConfigStore>,
     session: State<'_, Session>,
+    offline: State<'_, Offline>,
 ) -> Result<(), CommandError> {
     if let Some(config) = store.get() {
         session.sign_out(&api, &config).await?;
+        offline.forget(&config).await?;
     }
     Ok(store.clear()?)
 }
@@ -131,8 +135,35 @@ pub async fn auth_status(
     api: State<'_, Api>,
     store: State<'_, ConfigStore>,
     session: State<'_, Session>,
+    offline: State<'_, Offline>,
 ) -> Result<Status, CommandError> {
-    Ok(session.status(&api, &configured(&store)?).await?)
+    let mut config = configured(&store)?;
+    Ok(match session.status(&api, &config).await? {
+        Status::SignedIn { user } => {
+            remember(&store, &mut config, &user)?;
+            offline.keep_user(&config, &user).await?;
+            Status::SignedIn { user }
+        }
+        Status::Offline { message, .. } => Status::Offline {
+            message,
+            user: offline.kept_user(&config).await?,
+        },
+        Status::SignedOut => Status::SignedOut,
+    })
+}
+
+/// Notes whose offline copy belongs to this sign-in.
+fn remember(
+    store: &ConfigStore,
+    config: &mut ServerConfig,
+    user: &Value,
+) -> Result<(), CommandError> {
+    let id = user["id"].as_str().map(str::to_owned);
+    if id.is_some() && config.user_id != id {
+        config.user_id = id;
+        store.set(config.clone())?;
+    }
+    Ok(())
 }
 
 /// Signs in or creates an account, then remembers which device this is.
@@ -152,6 +183,7 @@ async fn open_session(
     });
     let signed_in = session.open(api, &config, endpoint, body).await?;
     config.device_id = Some(signed_in.device_id);
+    config.user_id = signed_in.user["id"].as_str().map(str::to_owned);
     store.set(config)?;
     Ok(signed_in.user)
 }
@@ -207,6 +239,7 @@ pub async fn sign_out(
     api: State<'_, Api>,
     store: State<'_, ConfigStore>,
     session: State<'_, Session>,
+    offline: State<'_, Offline>,
     everywhere: bool,
 ) -> Result<(), CommandError> {
     let config = configured(&store)?;
@@ -215,6 +248,7 @@ pub async fn sign_out(
     } else {
         session.sign_out(&api, &config).await?;
     }
+    offline.forget(&config).await?;
     Ok(())
 }
 
@@ -223,6 +257,7 @@ pub async fn api_request(
     api: State<'_, Api>,
     store: State<'_, ConfigStore>,
     session: State<'_, Session>,
+    offline: State<'_, Offline>,
     request: ApiRequest,
 ) -> Result<ApiResponse, CommandError> {
     let config = configured(&store)?;
@@ -233,7 +268,56 @@ pub async fn api_request(
     if request.path == "/api/v1/meta" {
         return Ok(api.send(&server, request, None).await?);
     }
-    Ok(session.send(&api, &config, request).await?)
+    let remote = Live {
+        api: &api,
+        session: &session,
+        config: &config,
+    };
+    Ok(offline.handle(&remote, &config, request).await?)
+}
+
+/// Whether the server is reachable and what is still to be sent.
+#[tauri::command]
+pub async fn sync_status(
+    store: State<'_, ConfigStore>,
+    offline: State<'_, Offline>,
+) -> Result<SyncStatus, CommandError> {
+    Ok(offline.status(&configured(&store)?).await?)
+}
+
+/// `retry`, `discard` or `overwrite` a change the server did not accept.
+#[tauri::command]
+pub async fn sync_resolve(
+    api: State<'_, Api>,
+    store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
+    offline: State<'_, Offline>,
+    id: String,
+    action: String,
+) -> Result<(), CommandError> {
+    let config = configured(&store)?;
+    let remote = Live {
+        api: &api,
+        session: &session,
+        config: &config,
+    };
+    Ok(offline.resolve(&remote, &config, &id, &action).await?)
+}
+
+#[tauri::command]
+pub async fn sync_now(
+    api: State<'_, Api>,
+    store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
+    offline: State<'_, Offline>,
+) -> Result<(), CommandError> {
+    let config = configured(&store)?;
+    let remote = Live {
+        api: &api,
+        session: &session,
+        config: &config,
+    };
+    Ok(offline.tick(&remote, &config).await?)
 }
 
 /// Puts the running timer in the tray, or clears it.
