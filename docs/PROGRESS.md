@@ -5,7 +5,7 @@
 | M0 Architecture and planning | approved |
 | M1 Foundation | done: CI passes on macOS (both) and Windows |
 | M2 Accounts and onboarding | done: merged, CI passes on macOS (both) and Windows |
-| M3 Journeys and progress | built and pushed |
+| M3 Journeys and progress | done: CI passes on macOS (both) and Windows |
 | M4 – M12 | not started |
 
 ## M3 report (2026-12-28)
@@ -43,9 +43,10 @@ Pause and resume. Quit and reopen: everything is still there.
 | Debug desktop build, Docker image (arm64) | built |
 | Compose start, upload and read back a file inside the container | passed |
 | Create with cover and link, log, edit history, pause, against the real server in a browser | passed |
-| The same screens inside the real desktop app | **not done** |
+| Real app: setup, journey list and detail, history, edit form, Devices | looked right |
+| Real app: logging progress from inside it | **not done** |
 | Opening a link from the app in the browser | **not done** |
-| CI for M3 | see the latest run on GitHub |
+| CI for M3 (web, server, contract, Docker, macOS both, Windows) | all passed |
 
 **8. Limitations.** No streaks, Today page or heatmap yet (M4). Numbers are recalculated from the whole
 log on every read, which is fine for one person for years but will move to stored summaries in M4.
