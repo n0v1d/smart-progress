@@ -16,7 +16,7 @@ base="http://127.0.0.1:$MOMENTUM_PORT/api/v1"
 
 work=$(mktemp -d)
 cleanup() {
-    docker compose down --volumes >/dev/null 2>&1 || true
+    docker compose down --volumes --rmi local >/dev/null 2>&1 || true
     rm -rf "$work"
 }
 trap cleanup EXIT

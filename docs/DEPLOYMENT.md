@@ -143,3 +143,4 @@ Migrations are forward-only. To roll back, restore the backup and run the previo
 | App says the server returned a web page | Cloudflare Access or a challenge is active                  |
 | 413 on upload                           | `client_max_body_size` too small                            |
 | Everyone rate limited together          | `TRUSTED_PROXIES` wrong, so all requests share one IP       |
+| `lookup registry-1.docker.io ... i/o timeout` | the server's DNS or internet connection; check with `getent hosts registry-1.docker.io`, then run the command again |

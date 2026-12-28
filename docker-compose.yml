@@ -3,10 +3,11 @@ name: momentum
 
 services:
   server:
+    # Built from this folder, never downloaded. It has no `image:` name on
+    # purpose: with one, Compose looks for it in a registry first and complains.
     build:
       context: .
       dockerfile: infrastructure/docker/server.Dockerfile
-    image: momentum-server:local
     restart: unless-stopped
     depends_on:
       db:
