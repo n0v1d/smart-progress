@@ -1,1 +1,84 @@
-# smart-progress
+# Momentum
+
+A self-hosted desktop app for finishing what you start: courses, books, projects and habits.
+Tauri v2 and React on the desktop, Rust (Axum) and PostgreSQL on your own server.
+
+**Status: M1 (foundation).** The app connects to your server and shows whether it is reachable.
+There are no accounts or journeys yet. See [the roadmap](docs/ROADMAP.md) and
+[progress report](docs/PROGRESS.md).
+
+## Run the server
+
+Needs Docker with Compose.
+
+```bash
+cp .env.example .env
+```
+
+Set `POSTGRES_PASSWORD` in `.env` (`openssl rand -hex 32` makes a good one), then:
+
+```bash
+docker compose up -d --build
+```
+
+```bash
+curl http://127.0.0.1:8080/health/ready
+```
+
+The server listens only on the machine itself. For the homelab, Nginx and Cloudflare Tunnel, see
+[deployment](docs/DEPLOYMENT.md).
+
+## Run the desktop app
+
+Needs the tools in [development setup](docs/DEVELOPMENT.md).
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm dev
+```
+
+Enter `http://localhost:8080` as the server address.
+
+To build an installer for the computer you are on (the output is in `target/release/bundle/`):
+
+```bash
+pnpm build
+```
+
+Installers are not signed with a paid certificate, so macOS and Windows will warn the first time.
+
+## Work on the code
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --wait
+```
+
+```bash
+DATABASE_URL=postgres://momentum:momentum-dev-only@127.0.0.1:5433/momentum cargo run -p momentum-server
+```
+
+| Task | Command |
+| --- | --- |
+| Rust tests (need the dev database and `DATABASE_URL`) | `cargo test --workspace` |
+| Rust lint | `cargo clippy --workspace --all-targets -- -D warnings` |
+| UI tests | `pnpm test` |
+| Type check | `pnpm typecheck` |
+| Lint and format | `pnpm lint` / `pnpm format` |
+| Regenerate API types after changing endpoints | `pnpm generate:api` |
+
+`cargo test --workspace` also builds the desktop app, which needs the web files once:
+`pnpm --filter @momentum/client build`.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `apps/client` | React UI and the Tauri Rust core |
+| `apps/server` | API server and database migrations |
+| `crates/domain` | calculation rules shared by both |
+| `packages/` | UI components, API client, generated types |
+| `infrastructure/` | Dockerfile; Nginx and backup files arrive later |
+| `docs/` | design documents; [the original brief](docs/BRIEF.md) |

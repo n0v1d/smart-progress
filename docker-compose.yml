@@ -1,0 +1,51 @@
+# Production stack. Copy .env.example to .env and set the password first.
+name: momentum
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/server.Dockerfile
+    image: momentum-server:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://momentum:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/momentum
+      BIND_ADDRESS: 0.0.0.0:8080
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      RUST_LOG: ${RUST_LOG:-info}
+    ports:
+      # Reachable from this machine only. Nginx on the same host proxies to it.
+      - "127.0.0.1:${MOMENTUM_PORT:-8080}:8080"
+    networks: [internal, web]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: momentum
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: momentum
+    volumes:
+      # PostgreSQL 18 keeps its data in a versioned folder below this path.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U momentum -d momentum"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    # No published port, and no route to the outside world.
+    networks: [internal]
+
+networks:
+  internal:
+    internal: true
+  web:
+
+volumes:
+  pgdata:

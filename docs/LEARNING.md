@@ -1,0 +1,81 @@
+# Momentum — Learning Notes
+
+Concepts behind M0, in plain language. New ones are added each milestone.
+
+## Client, server and "authoritative"
+
+Your app (client) asks; your homelab (server) answers. When both could calculate a number, one must win. The server is authoritative, so two devices can never disagree permanently.
+
+## Tauri: two programs in one
+
+The window shows a web page (React) inside the operating system's own web engine. Behind it is a Rust program with real system access. They talk by sending messages (IPC). The web part is treated as less trusted, which is why it never gets your login token.
+
+## Idempotency
+
+An operation is idempotent if doing it twice has the same effect as doing it once. If your network drops after you press +1, the app cannot know whether it arrived, so it sends it again with the same ID. The server recognises the ID and does not add 2.
+
+## Event log
+
+Instead of storing "videos = 27", store each thing that happened: +1 on Monday, +2 on Tuesday. The total is the sum. You can undo one entry, fix history, and merge two devices.
+
+## Database transaction
+
+A group of changes that all succeed or all fail. Saving progress and awarding XP happen in one, so you never get one without the other.
+
+## Migration
+
+A numbered SQL file that changes the database's structure. Running them in order turns an empty database into the current one.
+
+## Hashing and tokens
+
+A hash is a one-way fingerprint. The server stores a slow hash of your password (Argon2id), so a stolen database does not reveal it. After login you get a short-lived _access token_ (like a day pass) and a _refresh token_ (used to get the next pass).
+
+## Reverse proxy and tunnel
+
+Nginx receives web requests and forwards them to the right container. Cloudflare Tunnel is an outgoing connection from your server to Cloudflare, so you open no ports on your router.
+
+## Rust words you will meet in M1
+
+- `async`/`await` — waiting for the network without blocking other work. Tokio runs it.
+- `Result<T, E>` — a value that is either success or an error you must handle.
+- Ownership and borrowing — the compiler's rules for who may use or change a value.
+- Crate and workspace — a package, and a group of packages built together.
+
+## TypeScript words
+
+- **Strict mode** — the compiler rejects values that might be missing or of unknown type.
+- **Generated types** — TypeScript descriptions produced from the server's API, so a renamed field fails the build instead of at runtime.
+
+## Learned while building M1
+
+### Cargo workspace
+Three packages (`server`, `client`, `domain`) share one `Cargo.lock` and one `target/` folder, so they
+always agree on library versions.
+
+### Ownership in one real line
+In `apps/server/src/lib.rs`, `AppState { pool }` moves the database pool into the router. `PgPool` is a
+cheap handle, so cloning it shares the same connections rather than opening new ones.
+
+### Errors with `?`
+`db::instance_id(&state.pool).await?` means "give me the value, or return the error to my caller".
+`ApiError` in `error.rs` then decides which HTTP status each error becomes, and keeps internal details
+out of the response.
+
+### Health checks: live and ready
+*Live* asks "is the process running?". *Ready* asks "can it do its job?" (database reachable and
+migrated). Docker uses *ready* to decide whether the container is healthy.
+
+### Multi-stage Docker build
+The first stage has the whole Rust compiler; the final image keeps only the finished program
+(about 61 MB). Copying the manifests first lets Docker reuse compiled libraries when only your code changed.
+
+### Tauri capabilities
+`capabilities/default.json` lists the five commands the web page may call. Anything not listed is refused.
+
+### Generated types
+`pnpm generate:api` asks the server for its API description and turns it into TypeScript. Rename a
+field in Rust and the TypeScript build fails at every place that used the old name.
+
+## Read next
+
+The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

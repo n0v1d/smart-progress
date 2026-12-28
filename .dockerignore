@@ -1,0 +1,7 @@
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!apps/server
+!apps/client/src-tauri/Cargo.toml
+!crates

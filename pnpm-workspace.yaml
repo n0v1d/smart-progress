@@ -1,0 +1,7 @@
+packages:
+  - apps/client
+  - packages/*
+
+# pnpm runs install scripts only for packages named here.
+allowBuilds:
+  esbuild: true

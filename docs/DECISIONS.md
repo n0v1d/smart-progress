@@ -1,0 +1,87 @@
+# Momentum — Decisions, Conflicts, Risks
+
+## 1. Conflicts and gaps in the brief
+
+Each has a proposed resolution. **Override any of them during review.**
+
+| #   | Conflict                                                                                                                                                | Proposed resolution                                                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | The app is "usable after M4" and the dashboard lists level, XP, achievements, focus and next action, which arrive in M5–M7. Placeholders are forbidden. | Each dashboard section ships with its milestone. M4 has none of the later ones.                                                               |
+| C2  | M3 includes "tracking methods", but tasks and milestones are M5.                                                                                        | M3: count, pages, time (manual), habit, percentage, custom units. M5: tasks and weighted milestones.                                          |
+| C3  | The M6 timer needs a tray display; tray is M10.                                                                                                         | Minimal tray in M6, single-instance in M1, polish in M10.                                                                                     |
+| C4  | Offline previews versus "do not duplicate business logic".                                                                                              | Rules live once in `crates/domain`, used by server and desktop core.                                                                          |
+| C5  | Is "full goal 25 XP" extra to the 10 for minimum?                                                                                                       | No: 25 total for that day (10, then +15). **Confirmed.**                                                                                 |
+| C6  | Editing history must recalculate, but XP and badges were already given.                                                                                 | XP is reconciled with reversing entries. Badges whose condition no longer holds are revoked quietly. Redeemed personal rewards stay redeemed. |
+| C7  | The suggested XP values can be farmed (many tiny sessions or entries).                                                                                  | Limits in [CALCULATIONS.md §9](CALCULATIONS.md).                                                                                              |
+| C8  | "Rest days neither break nor increase streaks" — what if you work anyway?                                                                               | Totals and heatmap count it; streak and daily-goal XP do not.                                                                                 |
+| C9  | "Scheduled days" versus weekly targets such as "4 times a week, any day".                                                                               | Two schedule modes; flexible habits count streaks in weeks.                                                                                   |
+| C10 | "Idea" is a journey status and there is also an Idea Vault.                                                                                             | One record: an idea is a journey with status `idea` plus idea details.                                                                        |
+| C11 | One current/target per journey versus "multiple metrics".                                                                                               | One primary metric drives progress; others are secondary.                                                                                     |
+| C12 | "No mandatory paid services", yet trusted installers need paid certificates (Apple Developer about US$99 a year; Windows signing costs extra).          | Ship unsigned or ad-hoc signed builds and document the OS warnings. Signing stays optional.                                                   |
+| C13 | One running timer only, but two devices can each start one offline.                                                                                     | Server enforces one; offline overlaps are flagged at sync.                                                                                    |
+| C14 | `README.md` is both the brief and a document to maintain.                                                                                               | Done in M1: the brief is [BRIEF.md](BRIEF.md), unchanged, and README.md describes the project.                                               |
+| C15 | Onboarding asks for goals and a first journey in M2; journeys arrive in M3.                                                                             | M2 ships steps 1–4; step 5 is added in M3.                                                                                                    |
+
+## 2. Technical decisions
+
+| #   | Decision                                                | Reason                                             | Rejected                    |
+| --- | ------------------------------------------------------- | -------------------------------------------------- | --------------------------- |
+| D1  | Rust core makes all server requests                     | tokens stay out of JavaScript, strict CSP, no CORS | webview `fetch`             |
+| D2  | Pure `domain` crate shared by server and client         | one implementation, fast tests                     | TypeScript copy             |
+| D3  | Opaque tokens, hashed in the database                   | instant revocation, no signing keys                | JWT                         |
+| D4  | SQLx for PostgreSQL and SQLite                          | one library to learn; avoids a native link clash   | rusqlite, tauri-plugin-sql  |
+| D5  | Jobs run inside the server process                      | one less container                                 | separate worker, Redis      |
+| D6  | Append-only progress events, derived tables rebuildable | correct history edits and offline merges           | mutable counters            |
+| D7  | Idempotency keys and revisions from M3                  | avoids rework at M9                                | retrofit later              |
+| D8  | TypeScript 6.0 (5.9 for code generation only)           | tooling does not support 7 yet                     | TypeScript 7                |
+| D9  | PostgreSQL 18                                           | mature; 19.0 just released                         | 19                          |
+| D10 | Biome for lint and format                               | one fast tool, no TypeScript version coupling      | ESLint + Prettier           |
+| D11 | React Router                                            | small and well known                               | TanStack Router             |
+| D12 | Per-user change sequence                                | never skips rows during sync                       | timestamps, global sequence |
+
+The required stack is unchanged.
+
+## 3. Risks
+
+| Risk                                                                | Impact                                                  | Mitigation                                                                    |
+| ------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Scope is very large for one student                                 | never finished — the exact problem the app targets      | usable at M4; stop and use it before continuing                               |
+| Offline sync subtleties                                             | lost or doubled progress                                | event log, idempotency, a dedicated test suite, built last                    |
+| Timezone and streak edge cases                                      | wrong streaks destroy trust                             | written spec, property tests, injectable clock                                |
+| Cloudflare Access, Bot Fight Mode or WAF challenges the app         | app cannot connect (it cannot solve browser challenges) | exclude the API hostname from challenges; detect an HTML reply and explain it |
+| Cloudflare free plan limits request bodies to 100 MB                | large uploads fail                                      | 25 MB default limit                                                           |
+| Homelab or disk failure                                             | all data lost                                           | nightly backup **plus a copy off the machine**, tested restore                |
+| Public login endpoint                                               | password guessing                                       | rate limits, bootstrap token, registration off, long passwords                |
+| macOS Keychain prompts on every unsigned rebuild                    | annoying development                                    | separate development entry; consistent ad-hoc signing                         |
+| Unsigned installers                                                 | Gatekeeper and SmartScreen warnings                     | documented steps; optional signing later                                      |
+| Auto-update needs a signing key and a place to host releases        | lost key means users cannot update                      | decide in M11; keep the key offline                                           |
+| WebView differences (WKWebView vs WebView2)                         | layout bugs on one OS                                   | CI builds both; manual checks on the Windows laptop                           |
+| Sleep, or app quit, while timing or before a reminder               | wrong durations, missed reminders                       | store timestamps, not ticks; ask after long sleeps                            |
+| Future iOS needs a paid account for practical installation and push | mobile costs money                                      | defer to M12                                                                  |
+| Very new dependencies (keyring 4, utoipa 6, TypeScript)             | rough edges                                             | pin exact versions, commit lockfiles                                          |
+
+## 4. Recommended simplifications
+
+1. One server process, no Redis, no queue.
+2. No real-time collaboration; WebSocket only nudges clients to pull.
+3. No public registration or email: password reset is a server command (`momentum-server reset-password`).
+4. Native title bar on Windows rather than a custom one.
+5. Achievement definitions in code, not an editable rule engine.
+6. Curated icons and colours instead of free pickers.
+7. Ship manual updates (download the installer) until M11.
+8. Treat macOS Intel as a CI build you do not test by hand.
+9. Do not build offline support early. Do add idempotency early.
+10. Defer personal rewards, yearly reports and deep links if momentum drops.
+
+## 5. Answers from the owner (2026-12-28)
+
+1. **XP:** left to the recommendation: 25 in total for a full day.
+2. **Homelab CPU:** Intel (`amd64`).
+3. **Day boundary:** midnight.
+4. **README:** the brief may move to `docs/BRIEF.md`.
+
+## 6. Changes made while building M1
+
+- Rust pinned to 1.100.1 instead of 1.101.0, which had no Docker image yet.
+- `/meta` gained a `service` field so the app can tell it reached Momentum.
+- The API has no Swagger UI page; the schema is served at `/api/openapi.json`.

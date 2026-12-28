@@ -1,0 +1,158 @@
+# Momentum — Progress, Streak and XP Specification
+
+This is the contract for `crates/domain`. Each rule becomes a test. Change this document first, then the code.
+
+## 1. Vocabulary
+
+| Term             | Meaning                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------------------------- |
+| Metric           | Something measured in a journey (videos, pages, minutes). Exactly one is **primary**.                     |
+| Event            | One immutable record of progress.                                                                         |
+| Local date       | Calendar date in the user's timezone **at the moment the activity happened**. Stored, never recalculated. |
+| Schedule version | Scheduled days and targets, valid from a given date.                                                      |
+| Credit           | How much work counts toward a given day.                                                                  |
+
+## 2. Events
+
+| Kind      | Example                        | Changes total    | Changes day credit             |
+| --------- | ------------------------------ | ---------------- | ------------------------------ |
+| `add`     | +1 video, +30 minutes          | adds `amount`    | adds `amount`                  |
+| `set`     | "I am on page 125"             | becomes `amount` | adds `amount − previous value` |
+| `correct` | "My count was wrong, it is 24" | becomes `amount` | none                           |
+
+- **Undo** voids an event. A voided event is ignored in all calculations but kept in history.
+- **Edit history** voids the old event and adds a replacement.
+- Events are folded in order of `(occurred_at, server sequence)`.
+- Current value = starting value, then every non-voided event in order.
+- Day credit = sum of that day's credit changes, with a minimum of 0.
+- `occurred_at` more than 5 minutes in the future is rejected.
+
+**Starting progress is a property of the metric, not an event.** Creating "26 of 100 videos" produces no activity, no streak, no XP and no heatmap colour.
+
+## 3. Completion
+
+| Method                           | Formula                                                                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Count, pages, time, custom units | `(current / target) × 100`                                                                                                                |
+| Manual percentage                | the value, 0–100                                                                                                                          |
+| Tasks                            | `Σ weight of completed leaf tasks / Σ weight of all leaf tasks × 100` (weight defaults to 1; a parent with subtasks is derived from them) |
+| Weighted milestones              | `Σ (weightᵢ × completionᵢ) / Σ weightᵢ`                                                                                                   |
+| Habit, open-ended                | no overall percentage; show consistency rate                                                                                              |
+
+- Percentages are clamped to 0–100 and rounded **down** for display, so 99.9% never reads as 100%.
+- Remaining = `max(target − current, 0)`.
+- Current may exceed target (extra pages, extra hours); it is shown, not truncated.
+- Reaching 100% **suggests** completing the journey. You confirm it.
+
+Worked example (weighted milestones): `0.10×100 + 0.35×75 + 0.40×50 + 0.15×0 = 10 + 26.25 + 20 + 0 = 56.25%`.
+
+Multiple metrics: only the primary one drives percentage, daily targets and streak. Secondary metrics are tracked and charted.
+
+## 4. Daily targets
+
+- Every schedule version has `full_target` and `min_target`, with `0 < min_target ≤ full_target`.
+- On the final stretch the effective targets are `min(target, remaining at start of day)`, so finishing the last 2 videos of a 3-a-day plan counts as a full day.
+- A schedule change applies from today onward. Past days are judged by the version that was in force then.
+
+## 5. Day status (per journey)
+
+The first matching row wins.
+
+| Status          | Condition                      | Effect on streak |
+| --------------- | ------------------------------ | ---------------- |
+| `PAUSED`        | journey paused that day        | none             |
+| `REST`          | planned rest day               | none             |
+| `EXCUSED`       | vacation or sick day           | none             |
+| `NOT_SCHEDULED` | not a scheduled weekday        | none             |
+| `MET_FULL`      | scheduled, credit ≥ full       | +1               |
+| `MET_MIN`       | scheduled, credit ≥ minimum    | +1               |
+| `PENDING`       | today, minimum not yet met     | none             |
+| `FROZEN`        | missed, a freeze was used      | none             |
+| `MISSED`        | scheduled, past, below minimum | resets to 0      |
+
+- `PAUSED`, `REST`, `EXCUSED` and `NOT_SCHEDULED` never add to a streak, even if you worked. The work still counts toward totals and the heatmap.
+- Dates before the journey's start date and after completion are ignored.
+- A day ends at midnight in your timezone. **An unfinished today never breaks a streak.**
+- Pause, rest and vacation can be set for today and the future. Editing past ones is an explicit history edit.
+
+### Streak freezes
+
+A configurable number per calendar month (default 2, no carry-over). They are applied automatically to missed days in date order, only when there is a streak to protect. Because allocation is derived from history, recalculating gives the same answer every time.
+
+### Two schedule modes
+
+| Mode           | Example                 | Streak unit             |
+| -------------- | ----------------------- | ----------------------- |
+| Weekdays       | Mon–Fri, 3 videos       | scheduled days          |
+| Times per week | gym 4× a week, any days | weeks meeting the count |
+
+In times-per-week mode every day is eligible and no single day is `MISSED`: a day is `MET_FULL`, `MET_MIN`, or otherwise neutral. A week (Monday–Sunday by default) succeeds when enough days meet the minimum; the current week is pending. Vacation days lower that week's requirement proportionally, rounded down.
+
+## 6. Global and combined streaks
+
+"Scheduled" below means weekday-mode journeys scheduled that date and not paused.
+
+| Streak             | A day or week counts when                              | Neutral when                                               | Breaks when                                 |
+| ------------------ | ------------------------------------------------------ | ---------------------------------------------------------- | ------------------------------------------- |
+| Global             | **any** journey, of either mode, meets its minimum     | rest, vacation, sick; or nothing scheduled and nothing met | something was scheduled, none met, day over |
+| Perfect day        | **every** scheduled journey meets its **full** target  | nothing scheduled, rest, vacation, sick                    | any falls short, day over                   |
+| Weekly consistency | ≥ 80% of the week's scheduled journey-days met minimum | no scheduled journey-days                                  | below 80%, week over                        |
+
+"Meaningful progress" is therefore defined as meeting at least one journey's minimum. Logging a tiny amount below every minimum does not count.
+
+Longest streaks are recomputed from history. A **comeback** is meeting a minimum after 7 or more consecutive missed scheduled days.
+
+## 7. Forecasting
+
+- **Pace** = credit over the last 28 days ÷ scheduled days in that window (excluding rest, excused and paused days).
+- **Predicted date** = walk forward through scheduled weekdays until `remaining / pace` days are used.
+- For times-per-week journeys, pace and required pace are calculated per week.
+- **Required pace** = `remaining ÷ scheduled days left up to the deadline`.
+- **Behind schedule** = predicted date is after the deadline.
+- With fewer than 3 active days, or zero pace, show "Not enough data yet" instead of a date.
+- **Consistency rate** = days meeting minimum ÷ scheduled days (last 30, excluding neutral days).
+- **Neglected** = active, and no credit for at least 5 days that included 2 or more scheduled days.
+
+## 8. Heatmap intensity
+
+Different units are compared as a ratio of each journey's own target: `r = min(credit / full_target, 1.5)`.
+
+Global ratio = `Σ r ÷ max(number of scheduled journeys, 1)`.
+
+| Level | Single journey | Global       |
+| ----- | -------------- | ------------ |
+| 0     | no credit      | no credit    |
+| 1     | below minimum  | ratio < 0.34 |
+| 2     | minimum met    | 0.34 – 0.66  |
+| 3     | full met       | 0.67 – 0.99  |
+| 4     | ≥ 150% of full | ≥ 1.0        |
+
+Rest days and milestones are drawn as markers on top of the level, not as colours.
+
+## 9. XP and levels
+
+| Source                        | XP                 | Limit that prevents farming                                                  |
+| ----------------------------- | ------------------ | ---------------------------------------------------------------------------- |
+| Daily minimum                 | 10                 | once per journey per date                                                    |
+| Daily full goal               | **+15** (25 total) | once per journey per date                                                    |
+| Focus session ≥ 25 minutes    | 15                 | 4 per date                                                                   |
+| Journal entry ≥ 50 characters | 10                 | once per date                                                                |
+| Milestone                     | 100                | once per milestone                                                           |
+| Journey completion            | 250 / 500 / 1000   | once per journey; tier chosen on the journey (book / course / major project) |
+| 30-day streak                 | 300                | once per journey per streak                                                  |
+
+- Daily-goal XP is given on scheduled days only. For times-per-week journeys it is given for at most that many days each week.
+- XP is a ledger keyed by source, for example `daily_min:{journey}:{date}`.
+- After any change the server compares what **should** be awarded with what **is** recorded, and appends the difference. Toggling or re-saving therefore never adds XP twice; undoing removes it with a reversing row.
+- Total XP needed to reach level `L` is `50 × L × (L − 1)` → level 2 at 100, 3 at 300, 4 at 600, 10 at 4500.
+- Turning gamification off hides it; the ledger keeps running so nothing is lost if you turn it on again.
+
+## 10. Recalculation
+
+Any change to events, schedules, rest days or pauses recomputes the affected journey from the earliest changed date, inside the same database transaction, then the global figures and XP. A few years of daily events is only thousands of rows, so correctness comes before incremental tricks. Cached results can always be rebuilt from the source tables.
+
+## 11. Timezones
+
+- Default `Asia/Kolkata`, configurable.
+- Changing timezone affects new events and "today" only. Past events keep their local date, so travelling cannot rewrite your history.
+- Flying west can repeat a date and flying east can skip one. A skipped date caused by a timezone change is treated as neutral.

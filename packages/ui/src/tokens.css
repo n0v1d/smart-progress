@@ -1,0 +1,47 @@
+/* Design tokens: docs/DESIGN_SYSTEM.md */
+:root {
+  color-scheme: light dark;
+  --bg: #fbfbfa;
+  --surface: #ffffff;
+  --sunken: #f4f4f2;
+  --border: #e6e6e2;
+  --text: #1a1b1e;
+  --muted: #62656b;
+  --primary: #3d5afe;
+  --on-primary: #ffffff;
+  --success: #177a50;
+  --warning: #9a5b00;
+  --danger: #c62f3b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141517;
+    --surface: #1b1d20;
+    --sunken: #101113;
+    --border: #2a2d31;
+    --text: #ecedee;
+    --muted: #9ba0a8;
+    --primary: #7c8cff;
+    --on-primary: #101113;
+    --success: #4cc38a;
+    --warning: #e5a23d;
+    --danger: #f2707a;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --radius-control: 6px;
+  --radius-card: 10px;
+}

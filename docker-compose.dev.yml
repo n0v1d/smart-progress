@@ -1,0 +1,22 @@
+# Database only, for running the server with `cargo run` during development.
+# Port 5433 avoids clashing with a PostgreSQL installed on the machine itself.
+name: momentum-dev
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: momentum
+      POSTGRES_PASSWORD: momentum-dev-only
+      POSTGRES_DB: momentum
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata-dev:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U momentum -d momentum"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  pgdata-dev:

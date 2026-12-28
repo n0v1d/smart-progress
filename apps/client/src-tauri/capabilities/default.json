@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The only things the web interface may ask the Rust core to do.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-get-server-config",
+    "allow-check-server",
+    "allow-save-server",
+    "allow-forget-server",
+    "allow-api-request"
+  ]
+}

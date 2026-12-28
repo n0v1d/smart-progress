@@ -1,0 +1,21 @@
+{
+  "name": "momentum",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @momentum/client tauri dev",
+    "build": "pnpm --filter @momentum/client tauri build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter @momentum/client test",
+    "lint": "biome check",
+    "format": "biome check --write",
+    "generate:api": "cargo run --quiet -p momentum-server -- openapi > packages/shared-types/openapi.json && pnpm --filter @momentum/shared-types generate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12"
+  }
+}
