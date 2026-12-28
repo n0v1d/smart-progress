@@ -1,6 +1,9 @@
 # Momentum — Homelab Deployment Plan
 
-**Mostly a plan.** `docker-compose.yml`, the Dockerfile and `.env.example` exist. Through Compose the server reads `POSTGRES_PASSWORD`, `BOOTSTRAP_TOKEN`, `REGISTRATION_ENABLED`, `TRUSTED_PROXIES`, `MOMENTUM_PORT`, `LOG_FORMAT` and `RUST_LOG`. Nginx examples, uploads and backups come later. Nothing is deployed to your homelab without your explicit instruction.
+Cover images are kept in the `uploads` Docker volume (`UPLOAD_DIR`, `/data/uploads` in the container).
+A backup needs that volume as well as the database.
+
+**Mostly a plan.** `docker-compose.yml`, the Dockerfile and `.env.example` exist. Through Compose the server reads `POSTGRES_PASSWORD`, `BOOTSTRAP_TOKEN`, `REGISTRATION_ENABLED`, `TRUSTED_PROXIES`, `MOMENTUM_PORT`, `LOG_FORMAT` and `RUST_LOG`. Nginx examples and backups come later. Nothing is deployed to your homelab without your explicit instruction.
 
 ## 1. Request path
 

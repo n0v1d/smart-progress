@@ -104,6 +104,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Names of the categories in use, for suggestions while typing. */
+        get: operations["categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices": {
         parameters: {
             query?: never;
@@ -136,6 +153,119 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["rename"];
+        trace?: never;
+    };
+    "/api/v1/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_journeys"];
+        put?: never;
+        post: operations["create_journey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["show_journey"];
+        put: operations["update_journey"];
+        post?: never;
+        delete: operations["delete_journey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tracks a second thing in a journey, such as hours spent on a course. */
+        post: operations["add_metric"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/me": {
@@ -182,6 +312,55 @@ export interface paths {
         get: operations["meta"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metrics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_metric"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/progress-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["log"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/progress-events/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo. The entry stays in the history and stops counting. */
+        post: operations["void"];
         delete?: never;
         options?: never;
         head?: never;
@@ -248,6 +427,9 @@ export interface components {
             setup_code: string;
             timezone?: string | null;
         };
+        Categories: {
+            items: string[];
+        };
         ChangePassword: {
             current_password: string;
             new_password: string;
@@ -274,8 +456,91 @@ export interface components {
             field: string;
             message: string;
         };
+        FileContent: {
+            /** @description `image/jpeg`, `image/png` or `image/webp`. */
+            content_type: string;
+            /** @description Base64. */
+            data: string;
+        };
         Health: {
             status: string;
+        };
+        HistoryPage: {
+            /** @description Newest first. */
+            items: components["schemas"]["ProgressEntry"][];
+            /** Format: uuid */
+            next_cursor?: string | null;
+        };
+        Journey: {
+            accent: string;
+            category?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /** Format: uuid */
+            cover_file_id?: string | null;
+            /** Format: date */
+            deadline?: string | null;
+            description: string;
+            icon: string;
+            /** Format: uuid */
+            id: string;
+            links: components["schemas"]["JourneyLink"][];
+            /** @description The metric that drives percentage and daily targets. */
+            metric: components["schemas"]["Metric"];
+            motivation: string;
+            name: string;
+            next_action: string;
+            /** @description The statuses it can move to from here. */
+            next_statuses: string[];
+            other_metrics: components["schemas"]["Metric"][];
+            /** @description `low`, `normal` or `high`. */
+            priority: string;
+            /** Format: int64 */
+            revision: number;
+            schedule?: components["schemas"]["Schedule"] | null;
+            /** Format: date */
+            start_date: string;
+            /** @description `idea`, `planned`, `active`, `paused`, `completed`, `archived` or `discontinued`. */
+            status: string;
+            today: components["schemas"]["Today"];
+        };
+        /** @description Everything about a journey that can be edited. An update replaces all of it. */
+        JourneyInput: {
+            accent: string;
+            category?: string | null;
+            /** Format: uuid */
+            cover_file_id?: string | null;
+            /** Format: date */
+            deadline?: string | null;
+            description?: string;
+            icon: string;
+            links?: components["schemas"]["JourneyLink"][];
+            motivation?: string;
+            name: string;
+            next_action?: string;
+            priority: string;
+            schedule?: components["schemas"]["ScheduleInput"] | null;
+            /**
+             * Format: date
+             * @description Today, when left out of a new journey.
+             */
+            start_date?: string | null;
+            /** @description Progress already made before adding the journey. */
+            start_value: string;
+            target_value?: string | null;
+            unit_label: string;
+        };
+        JourneyLink: {
+            title: string;
+            url: string;
+        };
+        Journeys: {
+            items: components["schemas"]["Journey"][];
+        };
+        Logged: {
+            event: components["schemas"]["ProgressEntry"];
+            /** @description The journey with its numbers worked out again. */
+            journey: components["schemas"]["Journey"];
         };
         LoginRequest: {
             device: components["schemas"]["Device"];
@@ -299,6 +564,71 @@ export interface components {
             /** @description True until the first account exists. */
             setup_required: boolean;
         };
+        /** @description Amounts are decimal strings, so nothing is lost to floating point. */
+        Metric: {
+            current: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The kinds of entry this measure accepts: `add`, `set`, `correct`. */
+            kinds: string[];
+            /** @description `count`, `pages`, `time`, `habit`, `percentage` or `custom`. */
+            method: string;
+            /**
+             * Format: int32
+             * @description Whole percent, rounded down. Empty without a target.
+             */
+            percent?: number | null;
+            remaining?: string | null;
+            /**
+             * Format: int64
+             * @description Changes with every event. Send it with `set` and `correct`.
+             */
+            revision: number;
+            start_value: string;
+            target_value?: string | null;
+            unit_label: string;
+        };
+        NewEvent: {
+            amount: string;
+            /**
+             * Format: int64
+             * @description The metric's revision. Required for `set` and `correct`.
+             */
+            base_revision?: number | null;
+            /**
+             * Format: uuid
+             * @description Chosen by the app, so it can name the entry before the server answers.
+             */
+            id: string;
+            /** @description `add`, `set` or `correct`. */
+            kind: string;
+            /** Format: uuid */
+            metric_id: string;
+            note?: string;
+            /**
+             * Format: date-time
+             * @description Now, when left out.
+             */
+            occurred_at?: string | null;
+            /**
+             * Format: uuid
+             * @description Set when editing history: the entry to replace.
+             */
+            replaces_id?: string | null;
+        };
+        NewJourney: {
+            details: components["schemas"]["JourneyInput"];
+            /** @description `count`, `pages`, `time`, `habit`, `percentage` or `custom`. */
+            method: string;
+            /** @description `active`, `planned` or `idea`. */
+            status: string;
+        };
+        NewMetric: {
+            method: string;
+            start_value: string;
+            target_value?: string | null;
+            unit_label: string;
+        };
         /** @description Error body in the `application/problem+json` format (RFC 9457). */
         Problem: {
             /** @description Stable machine-readable code, for example `database_unavailable`. */
@@ -308,6 +638,24 @@ export interface components {
             /** Format: int32 */
             status: number;
             title: string;
+        };
+        ProgressEntry: {
+            amount: string;
+            /** Format: uuid */
+            id: string;
+            /** @description `add`, `set` or `correct`. */
+            kind: string;
+            /** Format: date */
+            local_date: string;
+            /** Format: uuid */
+            metric_id: string;
+            note: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /** @description The total right after this entry. Empty when it no longer counts. */
+            value_after?: string | null;
+            /** @description `undo` or `edit` when the entry no longer counts. */
+            voided?: string | null;
         };
         RefreshRequest: {
             refresh_token: string;
@@ -321,6 +669,65 @@ export interface components {
         };
         RenameDevice: {
             name: string;
+        };
+        Schedule: {
+            full_target: string;
+            min_target: string;
+            /** @description `weekdays` or `times_per_week`. */
+            mode: string;
+            /** Format: int32 */
+            times_per_week?: number | null;
+            /**
+             * Format: int32
+             * @description One bit per day, Monday first.
+             */
+            weekdays?: number | null;
+            weekly_target?: string | null;
+        };
+        /** @description The daily plan. Leave it out for a journey without one. */
+        ScheduleInput: {
+            full_target: string;
+            min_target: string;
+            /** @description `weekdays` or `times_per_week`. */
+            mode: string;
+            /** Format: int32 */
+            times_per_week?: number | null;
+            /** Format: int32 */
+            weekdays?: number | null;
+            weekly_target?: string | null;
+        };
+        StoredFile: {
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description How today stands, in the user's timezone. */
+        Today: {
+            /** @description Work done today on the primary metric. */
+            credit: string;
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            full_mark?: number | null;
+            /** @description Today's targets, smaller on the final stretch. */
+            full_target?: string | null;
+            /**
+             * Format: double
+             * @description Where today's targets sit on the progress track, in percent.
+             */
+            min_mark?: number | null;
+            min_target?: string | null;
+            /** @description False when there is no plan, or today is not one of its days. */
+            scheduled: boolean;
+        };
+        Transition: {
+            /** Format: int64 */
+            base_revision: number;
+            to: string;
+        };
+        UpdateJourney: {
+            /** Format: int64 */
+            base_revision: number;
+            details: components["schemas"]["JourneyInput"];
         };
         UpdateMe: {
             /** Format: int32 */
@@ -571,6 +978,25 @@ export interface operations {
             };
         };
     };
+    categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categories"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: never;
@@ -647,6 +1073,332 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    upload: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileContent"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredFile"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContent"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_journeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journeys"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_journey: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewJourney"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    show_journey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_journey: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateJourney"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_journey: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description 1 to 200, 50 when left out. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_metric: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMetric"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    transition: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Transition"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -777,6 +1529,109 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_metric: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    log: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewEvent"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Logged"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    void: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

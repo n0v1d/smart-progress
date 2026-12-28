@@ -1,6 +1,6 @@
 # Momentum — API Design
 
-Proposed endpoints; system, auth and account ones exist. From M1 the generated OpenAPI document at `/api/openapi.json` is the source of truth.
+Endpoints up to M3 exist; later ones are proposed. From M1 the generated OpenAPI document at `/api/openapi.json` is the source of truth.
 
 ## 1. Conventions
 
@@ -46,24 +46,29 @@ Proposed endpoints; system, auth and account ones exist. From M1 the generated O
 
 | Method and path                                                                                              | M   |
 | ------------------------------------------------------------------------------------------------------------ | --- |
-| `GET /journeys` · `POST /journeys` · `GET /journeys/{id}` · `PATCH /journeys/{id}` · `DELETE /journeys/{id}` | 3   |
-| `POST /journeys/{id}/transitions` — `{ to: "paused" }` and so on                                             | 3   |
-| `GET /journeys/{id}/schedule` · `PUT /journeys/{id}/schedule` (new version)                                  | 3   |
-| `POST /journeys/{id}/metrics` · `PATCH /metrics/{id}`                                                        | 3   |
-| `POST /progress-events` · `POST /progress-events/{id}/void`                                                  | 3   |
-| `GET /journeys/{id}/history`                                                                                 | 3   |
-| `GET /categories` · `POST` · `PATCH` · `DELETE`                                                              | 3   |
-| `GET /journeys/{id}/export?format=json\|csv`                                                                 | 3   |
+| `GET /journeys` · `POST /journeys` · `GET /journeys/{id}` · `PUT /journeys/{id}` · `DELETE /journeys/{id}`   | 3   |
+| `POST /journeys/{id}/transitions` — `{ to: "paused", base_revision }`                                        | 3   |
+| `POST /journeys/{id}/metrics` · `DELETE /metrics/{id}` (extra measures)                                      | 3   |
+| `POST /progress-events` · `POST /progress-events/{id}/void` · `GET /journeys/{id}/history`                   | 3   |
+| `GET /categories` (names in use)                                                                             | 3   |
+| `POST /files` · `GET /files/{id}` — images as base64 in JSON, 700 KB at most                                 | 3   |
+| `GET /journeys/{id}/export?format=json\|csv`                                                                 | 11  |
+
+`PUT /journeys/{id}` replaces everything editable, including the main measure and the daily plan. A
+changed plan applies from today. Each journey in an answer lists `next_statuses`, and each measure the
+entry `kinds` it accepts, so the app does not repeat those rules.
 
 Example:
 
 ```json
 POST /api/v1/progress-events
-{ "id": "0199…", "metric_id": "0198…", "kind": "add",
-  "amount": "1", "occurred_at": "2026-12-27T18:30:00Z" }
+Idempotency-Key: 8d0f…
+{ "id": "8d0f…", "metric_id": "0198…", "kind": "add", "amount": "1" }
 ```
 
-The response returns the event **and** the recalculated journey summary, streaks and XP change, so the UI needs no second request. Amounts are strings to avoid floating point errors.
+`set` and `correct` also send the measure's `base_revision`. The answer holds the entry **and** the
+recalculated journey, so the app needs no second request. Amounts are strings to avoid floating point
+errors. Repeating a key returns the first answer; reusing it for a different request is `422`.
 
 ### Daily view
 
@@ -88,7 +93,7 @@ The response returns the event **and** the recalculated journey summary, streaks
 | `POST /focus-sessions` · `GET /focus-sessions` · `GET /focus-sessions/current`           | 6   |
 | `POST /focus-sessions/{id}/pause` · `/resume` · `/stop` · `PATCH /focus-sessions/{id}`   | 6   |
 | `GET /journal` · `POST /journal` · `PATCH /journal/{id}` · `DELETE /journal/{id}`        | 6   |
-| `POST /files` · `GET /files/{id}`                                                        | 6   |
+| Attachments other than images, on `/files`                                               | 6   |
 | `GET /timeline?q&journey_id&type&from&to` · `GET /search?q`                              | 6   |
 
 ### Rewards, reminders, reports, sync
@@ -100,8 +105,6 @@ The response returns the event **and** the recalculated journey summary, streaks
 | `GET /analytics/summary?period&date` · `GET /analytics/trends` · `GET /reports/{weekly\|monthly}/{date}`                 | 8   |
 | `POST /sync/push` · `GET /sync/changes?cursor` · `GET /ws`                                                               | 9   |
 | `GET /export` (everything, as a zip)                                                                                     | 11  |
-
-Cover images arrive with journeys (M3), so `POST /files` is pulled forward to M3 for images.
 
 `POST /notifications/{id}/claim` lets only one of your devices show a given notification.
 

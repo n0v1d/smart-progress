@@ -12,6 +12,15 @@
   --success: #177a50;
   --warning: #9a5b00;
   --danger: #c62f3b;
+  /* Journey accents. */
+  --accent-indigo: #3d5afe;
+  --accent-blue: #0b6bcb;
+  --accent-teal: #0f766e;
+  --accent-green: #2e7d32;
+  --accent-amber: #9a6700;
+  --accent-orange: #c2410c;
+  --accent-rose: #be185d;
+  --accent-violet: #7c3aed;
 }
 
 /* The system setting applies unless the user picked a theme. */
@@ -28,6 +37,14 @@
     --success: #4cc38a;
     --warning: #e5a23d;
     --danger: #f2707a;
+    --accent-indigo: #7c8cff;
+    --accent-blue: #5aa9f5;
+    --accent-teal: #3ec9b6;
+    --accent-green: #6cc070;
+    --accent-amber: #e0b040;
+    --accent-orange: #f59358;
+    --accent-rose: #f27aad;
+    --accent-violet: #ab8cf7;
   }
 }
 
@@ -48,6 +65,14 @@
   --success: #4cc38a;
   --warning: #e5a23d;
   --danger: #f2707a;
+  --accent-indigo: #7c8cff;
+  --accent-blue: #5aa9f5;
+  --accent-teal: #3ec9b6;
+  --accent-green: #6cc070;
+  --accent-amber: #e0b040;
+  --accent-orange: #f59358;
+  --accent-rose: #f27aad;
+  --accent-violet: #ab8cf7;
 }
 
 @theme inline {

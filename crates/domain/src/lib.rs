@@ -3,6 +3,10 @@
 //! No database, network, clock or filesystem access belongs in this crate.
 //! The specification is `docs/CALCULATIONS.md`.
 
+pub mod events;
 pub mod progress;
+pub mod schedule;
+pub mod status;
+pub mod tracking;
 
 pub use rust_decimal::Decimal;

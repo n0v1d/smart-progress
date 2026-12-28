@@ -1,6 +1,6 @@
 # Momentum — Testing Strategy
 
-**Current state (M2):** 62 Rust tests and 14 UI tests. Server tests need PostgreSQL (`DATABASE_URL`).
+**Current state (M3):** 89 Rust tests and 20 UI tests. Server tests need PostgreSQL (`DATABASE_URL`).
 
 Two more tests are skipped unless asked for, because they need a real Keychain and a running server with no accounts:
 `MOMENTUM_E2E_URL=… MOMENTUM_E2E_SETUP_CODE=… cargo test -p momentum-client -- --ignored`
@@ -31,7 +31,7 @@ Tauri's WebDriver support does not cover macOS, so native behaviour on the Mac i
 | Freezes              | monthly allowance; same result after recalculation                           |
 | Historical edits     | removing a day breaks and re-joins streaks                                   |
 | XP                   | repeated toggle; concurrent requests; reversal                               |
-| Duplicates           | same idempotency key twice; same key with a different body → 409             |
+| Duplicates           | same idempotency key twice; same key with a different body → 422             |
 | Offline              | concurrent adds; conflicting sets; edit of a deleted record                  |
 | Timer                | restart, sleep, clock change, second start                                   |
 | Auth                 | token reuse, grace window, revocation, rate limit, other user's ID → 404     |

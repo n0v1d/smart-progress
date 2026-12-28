@@ -52,6 +52,14 @@ pub enum ApiError {
     RegistrationClosed,
     #[error("email already used")]
     EmailTaken,
+    #[error("the Idempotency-Key header is missing")]
+    MissingKey,
+    #[error("an Idempotency-Key was reused for a different request")]
+    KeyReused,
+    #[error("changed somewhere else")]
+    StaleRevision,
+    #[error("that status change is not possible")]
+    InvalidTransition,
     /// The cause is logged and never sent to the client.
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -114,6 +122,26 @@ impl ApiError {
                 S::CONFLICT,
                 "email_taken",
                 "That email already has an account",
+            ),
+            Self::MissingKey => (
+                S::BAD_REQUEST,
+                "missing_idempotency_key",
+                "The request needs an Idempotency-Key",
+            ),
+            Self::KeyReused => (
+                S::UNPROCESSABLE_ENTITY,
+                "idempotency_key_reused",
+                "That request key was already used for something else",
+            ),
+            Self::StaleRevision => (
+                S::CONFLICT,
+                "stale_revision",
+                "This was changed somewhere else. Check it and try again",
+            ),
+            Self::InvalidTransition => (
+                S::CONFLICT,
+                "invalid_transition",
+                "The journey cannot move to that status",
             ),
             Self::Database(_) | Self::Unexpected(_) => (
                 S::INTERNAL_SERVER_ERROR,

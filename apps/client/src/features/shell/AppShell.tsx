@@ -1,10 +1,12 @@
 import type { User } from "@momentum/shared-types";
 import { cn } from "@momentum/ui";
-import { MonitorSmartphone, Server, SlidersHorizontal, UserRound } from "lucide-react";
+import { MonitorSmartphone, Server, SlidersHorizontal, Target, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
-import { MemoryRouter, NavLink, Route, Routes } from "react-router";
+import { MemoryRouter, Navigate, NavLink, Route, Routes } from "react-router";
 import type { ServerConfig } from "../../lib/native";
 import { ServerStatus } from "../connection/ServerStatus";
+import { EditJourneyPage, JourneyPage, NewJourneyPage } from "../journeys/JourneyPage";
+import { JourneysPage } from "../journeys/JourneysPage";
 import { AccountPage } from "../settings/AccountPage";
 import { DevicesPage } from "../settings/DevicesPage";
 import { PreferencesEditor } from "../settings/PreferencesEditor";
@@ -21,7 +23,8 @@ interface Props {
 
 /** A section appears here only once the feature behind it works. */
 const SECTIONS = [
-  { path: "/", label: "Preferences", icon: SlidersHorizontal },
+  { path: "/journeys", label: "Journeys", icon: Target },
+  { path: "/preferences", label: "Preferences", icon: SlidersHorizontal },
   { path: "/account", label: "Account", icon: UserRound },
   { path: "/devices", label: "Devices", icon: MonitorSmartphone },
   { path: "/server", label: "Server", icon: Server },
@@ -40,7 +43,6 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
             <NavLink
               key={path}
               to={path}
-              end
               className={({ isActive }) =>
                 cn(
                   "flex h-9 cursor-default items-center gap-2 rounded-control px-2 text-muted focus-visible:outline-2 focus-visible:outline-primary",
@@ -61,10 +63,15 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
         </nav>
 
         <main className="min-w-0 flex-1 overflow-y-auto p-8">
-          <div className="max-w-xl">
+          <div className="max-w-2xl">
             <Routes>
+              <Route path="/" element={<Navigate to="/journeys" replace />} />
+              <Route path="/journeys" element={<JourneysPage />} />
+              <Route path="/journeys/new" element={<NewJourneyPage user={user} />} />
+              <Route path="/journeys/:id" element={<JourneyPage />} />
+              <Route path="/journeys/:id/edit" element={<EditJourneyPage user={user} />} />
               <Route
-                path="/"
+                path="/preferences"
                 element={
                   <Page title="Preferences">
                     <PreferencesEditor user={user} submitLabel="Save" onSaved={onUser} />

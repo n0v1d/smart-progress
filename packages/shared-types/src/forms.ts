@@ -54,3 +54,43 @@ export type PreferencesInput = z.input<typeof preferencesSchema>;
 export type PreferencesForm = z.output<typeof preferencesSchema>;
 
 export { displayName as displayNameSchema };
+
+export const METHODS = ["count", "pages", "time", "habit", "percentage", "custom"] as const;
+export type Method = (typeof METHODS)[number];
+
+const optionalNumber = z
+  .string()
+  .trim()
+  .regex(/^(\d+(\.\d{1,3})?)?$/, "Enter a number, for example 26 or 2.5.");
+
+export const journeySchema = z
+  .object({
+    method: z.enum(METHODS),
+    status: z.enum(["active", "planned", "idea"]),
+    name: z.string().trim().min(1, "Name your journey.").max(120, "That is too long."),
+    unitLabel: z.string().trim().max(24, "Keep the unit short."),
+    start: optionalNumber,
+    target: optionalNumber,
+    planMode: z.enum(["weekdays", "times_per_week"]),
+    /** ISO day numbers as strings, the way checkboxes report them. */
+    days: z.array(z.string()),
+    timesPerWeek: z.string(),
+    fullTarget: optionalNumber,
+    minTarget: optionalNumber,
+    weeklyTarget: optionalNumber,
+    description: z.string().max(2000, "That is too long."),
+    motivation: z.string().max(1000, "That is too long."),
+    nextAction: z.string().max(200, "That is too long."),
+    category: z.string().max(40, "That is too long."),
+    priority: z.enum(["low", "normal", "high"]),
+    icon: z.string(),
+    accent: z.string(),
+    startDate: z.string(),
+    deadline: z.string(),
+    links: z.array(z.object({ title: z.string(), url: z.string().trim() })),
+  })
+  .refine((form) => form.method !== "custom" || form.unitLabel !== "", {
+    message: "Name the unit, for example km.",
+    path: ["unitLabel"],
+  });
+export type JourneyForm = z.infer<typeof journeySchema>;

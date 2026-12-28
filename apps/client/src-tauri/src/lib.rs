@@ -14,6 +14,8 @@ pub fn run() {
     let builder = platform::single_instance(builder);
 
     let result = builder
+        // Opens a journey's links in the normal browser.
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let directory = app.path().app_config_dir()?;
             app.manage(config_store::ConfigStore::load(directory));

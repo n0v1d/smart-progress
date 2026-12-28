@@ -1,3 +1,5 @@
+pub mod events;
+pub mod journeys;
 pub mod sessions;
 pub mod users;
 

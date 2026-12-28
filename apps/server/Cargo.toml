@@ -10,16 +10,19 @@ publish.workspace = true
 anyhow.workspace = true
 argon2 = "0.6"
 axum = "0.8.9"
+base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 chrono-tz = "0.10"
 dotenvy = "0.15"
 getrandom = "0.4"
 ipnet = "2"
+momentum-domain = { path = "../../crates/domain" }
+rust_decimal = "1"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 sha2 = "0.11"
-sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "migrate", "macros"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "migrate", "macros", "json", "rust_decimal"] }
 tokio.workspace = true
 tower-http = { version = "0.6", features = ["request-id", "trace", "timeout", "catch-panic"] }
 tracing = "0.1"

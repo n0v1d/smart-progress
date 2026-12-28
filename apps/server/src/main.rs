@@ -52,8 +52,11 @@ async fn serve() -> Result<()> {
         .with_context(|| format!("could not listen on {}", config.bind_address))?;
     tracing::info!(address = %config.bind_address, version = env!("CARGO_PKG_VERSION"), "listening");
 
-    let service =
-        app(AppState::new(pool, config.auth)).into_make_service_with_connect_info::<SocketAddr>();
+    tokio::fs::create_dir_all(&config.upload_dir)
+        .await
+        .with_context(|| format!("could not create {}", config.upload_dir.display()))?;
+    let state = AppState::new(pool, config.auth).with_uploads(config.upload_dir);
+    let service = app(state).into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, service)
         .with_graceful_shutdown(shutdown_signal())
         .await

@@ -16,6 +16,7 @@ apps/client/src-tauri/gen/
 .vscode/
 
 # data
+data/uploads/
 /backups/
 *.dump
 *.sqlite

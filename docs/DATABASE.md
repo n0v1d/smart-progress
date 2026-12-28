@@ -108,6 +108,12 @@ The brief's "current progress", "current streak", "best streak", "time invested"
 
 Achievement **definitions** live in code (`crates/domain`); only unlocks are stored.
 
+**Built in M3** (`0003_journeys.sql`) differs from the tables above in these ways: links are
+`journey_links` (attachments on a link wait for M6); categories have no colour yet; `files` has no name
+or storage key, because the file on disk is named by its id; `journeys` has no `completion_tier` or
+`position` yet. There are no derived tables: numbers are worked out from `progress_events` on each read
+until M4 needs `day_statuses`.
+
 ## 4. Important indexes
 
 - `progress_events (user_id, local_date)` — heatmap and daily views.

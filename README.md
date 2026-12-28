@@ -3,8 +3,8 @@
 A self-hosted desktop app for finishing what you start: courses, books, projects and habits.
 Tauri v2 and React on the desktop, Rust (Axum) and PostgreSQL on your own server.
 
-**Status: M2 (accounts).** You can create your account, sign in, set preferences and manage signed-in
-devices. There are no journeys yet. See [the roadmap](docs/ROADMAP.md) and
+**Status: M3 (journeys).** You can create your account, add journeys, log progress and undo it, and
+manage signed-in devices. Streaks and the Today page come next. See [the roadmap](docs/ROADMAP.md) and
 [progress report](docs/PROGRESS.md).
 
 ## Run the server

@@ -27,12 +27,10 @@ function timezones(current: string) {
 interface Props {
   user: User;
   submitLabel: string;
-  /** True on first run, to record that this step is done. */
-  onboarding?: boolean;
   onSaved: (user: User) => void;
 }
 
-export function PreferencesEditor({ user, submitLabel, onboarding, onSaved }: Props) {
+export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
   const form = useForm<PreferencesInput, unknown, PreferencesForm>({
     resolver: zodResolver(preferencesSchema),
     defaultValues: {
@@ -53,7 +51,6 @@ export function PreferencesEditor({ user, submitLabel, onboarding, onSaved }: Pr
             working_days: toBits(values.workingDays),
             active_limit: values.activeLimit,
             theme: values.theme,
-            ...(onboarding ? { onboarding_complete: true } : {}),
           },
         }),
       ),
@@ -145,7 +142,7 @@ export function PreferencesEditor({ user, submitLabel, onboarding, onSaved }: Pr
           {submitLabel}
         </Button>
         <span aria-live="polite" className="text-muted">
-          {save.isSuccess && !onboarding && "Saved"}
+          {save.isSuccess && "Saved"}
         </span>
       </div>
     </form>

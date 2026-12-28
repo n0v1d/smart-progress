@@ -94,3 +94,15 @@ The required stack is unchanged.
 - `users.change_counter` waits for M3, when there is something to sync.
 - `momentum-server reset-password <email>` prints a temporary password, so nothing secret is typed into a terminal.
 - A device signed out elsewhere notices within 15 seconds.
+
+## 8. Changes made while building M3
+
+- The owner asked for work on `main` with no milestone branches, and a push after each milestone or request.
+- Editing a journey is one `PUT` that replaces its details, main measure and daily plan in one transaction, instead of separate schedule and metric endpoints.
+- No stored summaries yet: totals are replayed from the event log on each read. `day_statuses` and `journey_stats` arrive with streaks (M4).
+- Categories are made by typing a name in the journey form. There is nothing to manage until filtering arrives.
+- Cover images are shrunk and re-encoded by the app (which also drops location data) and sent as base64 JSON, so the core needs no binary upload command.
+- Time is stored in minutes. Goals are typed in hours.
+- A journey's tracking method cannot change, because old entries would lose their meaning.
+- Links open with Tauri's opener plugin, allowed for `http` and `https` only.
+- Per-journey export moved to M11 with the rest of export.

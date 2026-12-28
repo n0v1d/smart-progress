@@ -232,6 +232,26 @@
         }
       }
     },
+    "/api/v1/categories": {
+      "get": {
+        "tags": [
+          "journeys"
+        ],
+        "summary": "Names of the categories in use, for suggestions while typing.",
+        "operationId": "categories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Categories"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices": {
       "get": {
         "tags": [
@@ -321,6 +341,486 @@
         "responses": {
           "204": {},
           "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files": {
+      "post": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "upload",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredFile"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/{id}": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journeys": {
+      "get": {
+        "tags": [
+          "journeys"
+        ],
+        "operationId": "list_journeys",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journeys"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "journeys"
+        ],
+        "operationId": "create_journey",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewJourney"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journeys/{id}": {
+      "get": {
+        "tags": [
+          "journeys"
+        ],
+        "operationId": "show_journey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "journeys"
+        ],
+        "operationId": "update_journey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateJourney"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "journeys"
+        ],
+        "operationId": "delete_journey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journeys/{id}/history": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "operationId": "history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 200, 50 when left out.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journeys/{id}/metrics": {
+      "post": {
+        "tags": [
+          "journeys"
+        ],
+        "summary": "Tracks a second thing in a journey, such as hours spent on a course.",
+        "operationId": "add_metric",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMetric"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journeys/{id}/transitions": {
+      "post": {
+        "tags": [
+          "journeys"
+        ],
+        "operationId": "transition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -474,6 +974,161 @@
         }
       }
     },
+    "/api/v1/metrics/{id}": {
+      "delete": {
+        "tags": [
+          "journeys"
+        ],
+        "operationId": "delete_metric",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/progress-events": {
+      "post": {
+        "tags": [
+          "progress"
+        ],
+        "operationId": "log",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Logged"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/progress-events/{id}/void": {
+      "post": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Undo. The entry stays in the history and stops counting.",
+        "operationId": "void",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Journey"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "tags": [
@@ -593,6 +1248,20 @@
         },
         "additionalProperties": false
       },
+      "Categories": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ChangePassword": {
         "type": "object",
         "required": [
@@ -691,6 +1360,24 @@
           }
         }
       },
+      "FileContent": {
+        "type": "object",
+        "required": [
+          "content_type",
+          "data"
+        ],
+        "properties": {
+          "content_type": {
+            "type": "string",
+            "description": "`image/jpeg`, `image/png` or `image/webp`."
+          },
+          "data": {
+            "type": "string",
+            "description": "Base64."
+          }
+        },
+        "additionalProperties": false
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -699,6 +1386,291 @@
         "properties": {
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "HistoryPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgressEntry"
+            },
+            "description": "Newest first."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "Journey": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "motivation",
+          "next_action",
+          "icon",
+          "accent",
+          "priority",
+          "status",
+          "next_statuses",
+          "start_date",
+          "revision",
+          "metric",
+          "other_metrics",
+          "today",
+          "links"
+        ],
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cover_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "description": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JourneyLink"
+            }
+          },
+          "metric": {
+            "$ref": "#/components/schemas/Metric",
+            "description": "The metric that drives percentage and daily targets."
+          },
+          "motivation": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "next_action": {
+            "type": "string"
+          },
+          "next_statuses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The statuses it can move to from here."
+          },
+          "other_metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            }
+          },
+          "priority": {
+            "type": "string",
+            "description": "`low`, `normal` or `high`."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Schedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "description": "`idea`, `planned`, `active`, `paused`, `completed`, `archived` or `discontinued`."
+          },
+          "today": {
+            "$ref": "#/components/schemas/Today"
+          }
+        }
+      },
+      "JourneyInput": {
+        "type": "object",
+        "description": "Everything about a journey that can be edited. An update replaces all of it.",
+        "required": [
+          "name",
+          "icon",
+          "accent",
+          "priority",
+          "unit_label",
+          "start_value"
+        ],
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cover_file_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "description": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JourneyLink"
+            }
+          },
+          "motivation": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "next_action": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "schedule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Today, when left out of a new journey."
+          },
+          "start_value": {
+            "type": "string",
+            "description": "Progress already made before adding the journey."
+          },
+          "target_value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit_label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "JourneyLink": {
+        "type": "object",
+        "required": [
+          "title",
+          "url"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Journeys": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Journey"
+            }
+          }
+        }
+      },
+      "Logged": {
+        "type": "object",
+        "required": [
+          "event",
+          "journey"
+        ],
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/ProgressEntry"
+          },
+          "journey": {
+            "$ref": "#/components/schemas/Journey",
+            "description": "The journey with its numbers worked out again."
           }
         }
       },
@@ -764,6 +1736,173 @@
           }
         }
       },
+      "Metric": {
+        "type": "object",
+        "description": "Amounts are decimal strings, so nothing is lost to floating point.",
+        "required": [
+          "id",
+          "method",
+          "kinds",
+          "unit_label",
+          "start_value",
+          "current",
+          "revision"
+        ],
+        "properties": {
+          "current": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The kinds of entry this measure accepts: `add`, `set`, `correct`."
+          },
+          "method": {
+            "type": "string",
+            "description": "`count`, `pages`, `time`, `habit`, `percentage` or `custom`."
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Whole percent, rounded down. Empty without a target."
+          },
+          "remaining": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Changes with every event. Send it with `set` and `correct`."
+          },
+          "start_value": {
+            "type": "string"
+          },
+          "target_value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit_label": {
+            "type": "string"
+          }
+        }
+      },
+      "NewEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "metric_id",
+          "kind",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "base_revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The metric's revision. Required for `set` and `correct`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Chosen by the app, so it can name the entry before the server answers."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`add`, `set` or `correct`."
+          },
+          "metric_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Now, when left out."
+          },
+          "replaces_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Set when editing history: the entry to replace."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewJourney": {
+        "type": "object",
+        "required": [
+          "method",
+          "status",
+          "details"
+        ],
+        "properties": {
+          "details": {
+            "$ref": "#/components/schemas/JourneyInput"
+          },
+          "method": {
+            "type": "string",
+            "description": "`count`, `pages`, `time`, `habit`, `percentage` or `custom`."
+          },
+          "status": {
+            "type": "string",
+            "description": "`active`, `planned` or `idea`."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NewMetric": {
+        "type": "object",
+        "required": [
+          "method",
+          "unit_label",
+          "start_value"
+        ],
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "start_value": {
+            "type": "string"
+          },
+          "target_value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit_label": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "Problem": {
         "type": "object",
         "description": "Error body in the `application/problem+json` format (RFC 9457).",
@@ -791,6 +1930,60 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "ProgressEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "metric_id",
+          "kind",
+          "amount",
+          "occurred_at",
+          "local_date",
+          "note"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`add`, `set` or `correct`."
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "metric_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "value_after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The total right after this entry. Empty when it no longer counts."
+          },
+          "voided": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`undo` or `edit` when the entry no longer counts."
           }
         }
       },
@@ -844,6 +2037,186 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "Schedule": {
+        "type": "object",
+        "required": [
+          "mode",
+          "full_target",
+          "min_target"
+        ],
+        "properties": {
+          "full_target": {
+            "type": "string"
+          },
+          "min_target": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "description": "`weekdays` or `times_per_week`."
+          },
+          "times_per_week": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "weekdays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "One bit per day, Monday first."
+          },
+          "weekly_target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ScheduleInput": {
+        "type": "object",
+        "description": "The daily plan. Leave it out for a journey without one.",
+        "required": [
+          "mode",
+          "full_target",
+          "min_target"
+        ],
+        "properties": {
+          "full_target": {
+            "type": "string"
+          },
+          "min_target": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "description": "`weekdays` or `times_per_week`."
+          },
+          "times_per_week": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "weekdays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "weekly_target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "StoredFile": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Today": {
+        "type": "object",
+        "description": "How today stands, in the user's timezone.",
+        "required": [
+          "date",
+          "credit",
+          "scheduled"
+        ],
+        "properties": {
+          "credit": {
+            "type": "string",
+            "description": "Work done today on the primary metric."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "full_mark": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "full_target": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Today's targets, smaller on the final stretch."
+          },
+          "min_mark": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Where today's targets sit on the progress track, in percent."
+          },
+          "min_target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduled": {
+            "type": "boolean",
+            "description": "False when there is no plan, or today is not one of its days."
+          }
+        }
+      },
+      "Transition": {
+        "type": "object",
+        "required": [
+          "to",
+          "base_revision"
+        ],
+        "properties": {
+          "base_revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "UpdateJourney": {
+        "type": "object",
+        "required": [
+          "base_revision",
+          "details"
+        ],
+        "properties": {
+          "base_revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "details": {
+            "$ref": "#/components/schemas/JourneyInput"
           }
         },
         "additionalProperties": false

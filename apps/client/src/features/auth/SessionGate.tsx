@@ -6,6 +6,7 @@ import { Centred, ErrorNote } from "../../components";
 import { type AuthStatus, authStatus, type ServerConfig, signOut } from "../../lib/native";
 import { applyTheme } from "../../lib/theme";
 import { ServerStatus } from "../connection/ServerStatus";
+import { FirstJourney } from "../journeys/FirstJourney";
 import { PreferencesEditor } from "../settings/PreferencesEditor";
 import { AppShell } from "../shell/AppShell";
 import { SignInScreen } from "./SignInScreen";
@@ -38,6 +39,10 @@ export function SessionGate({
   const user =
     status?.state === "signed_in" ? status.user : status?.state === "offline" ? known : undefined;
 
+  // First run: preferences, then the first journey.
+  const [preferencesDone, setPreferencesDone] = useState(false);
+  if (status?.state === "signed_out" && preferencesDone) setPreferencesDone(false);
+
   const theme = user?.theme ?? "system";
   useEffect(() => applyTheme(theme), [theme]);
 
@@ -55,12 +60,22 @@ export function SessionGate({
     onDisconnected();
   };
 
+  if (user && !user.onboarded_at && preferencesDone) {
+    return <FirstJourney user={user} onDone={onUser} />;
+  }
   if (user && !user.onboarded_at) {
     return (
       <main className="mx-auto max-w-xl p-8">
         <h1 className="font-semibold text-[28px] leading-9">Set your preferences</h1>
         <p className="mt-2 mb-6 text-muted">You can change these later.</p>
-        <PreferencesEditor user={user} submitLabel="Continue" onboarding onSaved={onUser} />
+        <PreferencesEditor
+          user={user}
+          submitLabel="Continue"
+          onSaved={(next) => {
+            onUser(next);
+            setPreferencesDone(true);
+          }}
+        />
       </main>
     );
   }

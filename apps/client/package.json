@@ -17,6 +17,7 @@
     "@momentum/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.0",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "lucide-react": "^1.96.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

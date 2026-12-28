@@ -4,10 +4,12 @@ use std::net::{IpAddr, SocketAddr};
 
 use axum::{
     Json,
+    body::Bytes,
     extract::{ConnectInfo, FromRequest, FromRequestParts, Request},
     http::{header, request::Parts},
 };
 use serde::de::DeserializeOwned;
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::{AppState, db, error::ApiError, security};
@@ -23,6 +25,64 @@ impl<T: DeserializeOwned> FromRequest<AppState> for ValidJson<T> {
             .await
             .map(|Json(value)| Self(value))
             .map_err(|_| ApiError::BadRequest)
+    }
+}
+
+/// Identifies one write, so that repeating it has no further effect.
+pub struct Operation {
+    pub id: Uuid,
+    /// Of the method, address and body: the same key must mean the same request.
+    pub hash: Vec<u8>,
+}
+
+fn operation(parts: &Parts, body: &[u8]) -> Result<Operation, ApiError> {
+    let id = parts
+        .headers
+        .get("idempotency-key")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse().ok())
+        .ok_or(ApiError::MissingKey)?;
+    let mut hash = Sha256::new();
+    hash.update(parts.method.as_str());
+    hash.update(b"\n");
+    hash.update(parts.uri.path());
+    hash.update(b"\n");
+    hash.update(body);
+    Ok(Operation {
+        id,
+        hash: hash.finalize().to_vec(),
+    })
+}
+
+/// For writes without a body.
+impl FromRequestParts<AppState> for Operation {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        _state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        operation(parts, &[])
+    }
+}
+
+/// A JSON body together with its operation key.
+pub struct Keyed<T> {
+    pub op: Operation,
+    pub body: T,
+}
+
+impl<T: DeserializeOwned> FromRequest<AppState> for Keyed<T> {
+    type Rejection = ApiError;
+
+    async fn from_request(request: Request, state: &AppState) -> Result<Self, Self::Rejection> {
+        let (parts, body) = request.into_parts();
+        let bytes = Bytes::from_request(Request::from_parts(parts.clone(), body), state)
+            .await
+            .map_err(|_| ApiError::BadRequest)?;
+        let op = operation(&parts, &bytes)?;
+        let body = serde_json::from_slice(&bytes).map_err(|_| ApiError::BadRequest)?;
+        Ok(Self { op, body })
     }
 }
 

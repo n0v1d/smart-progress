@@ -5,7 +5,56 @@
 | M0 Architecture and planning | approved |
 | M1 Foundation | done: CI passes on macOS (both) and Windows |
 | M2 Accounts and onboarding | done: merged, CI passes on macOS (both) and Windows |
-| M3 – M12 | not started |
+| M3 Journeys and progress | built and pushed |
+| M4 – M12 | not started |
+
+## M3 report (2026-12-28)
+
+**1. Implemented.** Journeys that you can create, edit, delete and move between statuses. Six ways to
+measure them: count, pages, time, habit, percentage and your own unit, plus up to five extra measures
+per journey. An append-only progress log with undo, editing and history. A daily plan with full and
+minimum targets, on set days or a number of times a week. Categories, links, cover images, and the
+"first journey" step of first run. Every write carries an `Idempotency-Key`.
+
+**2. Files.** Rules: `crates/domain/src/{events,tracking,schedule,status}.rs`. Server:
+`migrations/0003_journeys.sql`, `db/{journeys,events}.rs`, `services/{journeys,progress,write}.rs`,
+`routes/{journeys,progress,files}.rs`, `extract.rs`, `tests/journeys.rs`. UI: `features/journeys/`,
+`lib/{operation,image}.ts`. Deployment: an `uploads` volume in Compose and the Dockerfile.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 8.
+
+**4. How it works.** Starting progress belongs to the measure, so "26 of 100" has no activity. Each
+thing you log is a row; the total is worked out by replaying the rows. A write locks your user row,
+checks whether its key was seen before, and saves the change and its answer in one transaction.
+
+**5. Run locally.** [README](../README.md), unchanged.
+
+**6. Manual test.** Create a course with 26 done of 100: it reads 26% and History is empty. Press +1:
+27%. Undo it in History. Set a full target of 3 and a minimum of 1 and check today's line. Add a cover.
+Pause and resume. Quit and reopen: everything is still there.
+
+**7. Test results (macOS 27, Apple Silicon).**
+
+| Check | Result |
+| --- | --- |
+| Rust tests (domain 21, server 48, desktop core 20) | 89 passed |
+| UI tests | 20 passed |
+| Clippy, rustfmt, Biome, TypeScript | clean |
+| Debug desktop build, Docker image (arm64) | built |
+| Compose start, upload and read back a file inside the container | passed |
+| Create with cover and link, log, edit history, pause, against the real server in a browser | passed |
+| The same screens inside the real desktop app | **not done** |
+| Opening a link from the app in the browser | **not done** |
+| CI for M3 | see the latest run on GitHub |
+
+**8. Limitations.** No streaks, Today page or heatmap yet (M4). Numbers are recalculated from the whole
+log on every read, which is fine for one person for years but will move to stored summaries in M4.
+Categories cannot be renamed. Replaced or removed cover files stay on disk. A journey cannot change its
+tracking method. Export comes in M11. The active-journey limit comes in M5.
+
+**9. Concepts to learn.** [LEARNING.md](LEARNING.md).
+
+**10. Next.** M4: Today, dashboard, streaks, rest days, heatmap and backups.
 
 ## M2 report (2026-12-28)
 
@@ -45,8 +94,8 @@ Sign in from a second computer, sign it out from **Devices**: within 15 seconds 
 | CI for M2 (web, server, contract, Docker, macOS both, Windows) | all passed |
 
 **8. Limitations.** Rate limits reset when the server restarts, and ten wrong guesses block that
-account's sign-in for 15 minutes even for you. Working days and the active limit are saved but used
-from M3. No keyboard shortcuts yet. An unsigned rebuild may make macOS ask for Keychain access.
+account's sign-in for 15 minutes even for you. Working days are used from M3; the
+active limit from M5. No keyboard shortcuts yet. An unsigned rebuild may make macOS ask for Keychain access.
 
 **9. Concepts to learn.** [LEARNING.md](LEARNING.md).
 

@@ -109,7 +109,12 @@ describe("first run", () => {
   });
 });
 
-type Request = { method: string; path: string; body: string | null };
+type Request = {
+  method: string;
+  path: string;
+  body: string | null;
+  headers: Record<string, string>;
+};
 
 /** A saved server whose answers come from `handle`, recording every command. */
 function mockCore(
@@ -124,7 +129,13 @@ function mockCore(
     if (handled !== undefined) return handled;
     if (command === "get_server_config") return saved;
     if (command === "auth_status") return status;
-    if (command === "api_request") return metaResponse(meta);
+    if (command === "api_request") {
+      const { path } = requestOf(args);
+      if (path === "/api/v1/journeys" || path === "/api/v1/categories") {
+        return response({ items: [] });
+      }
+      return metaResponse(meta);
+    }
     return null;
   });
   return calls;
@@ -183,7 +194,7 @@ describe("signing in", () => {
     await ui.type(screen.getByLabelText("Password"), "a long password");
     await ui.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("heading", { name: "Preferences" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Journeys" })).toBeTruthy();
     expect(calls.find((call) => call.command === "sign_in")?.args).toEqual({
       email: "a@example.com",
       password: "a long password",
@@ -206,12 +217,18 @@ describe("signing in", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Wrong email or password");
   });
 
-  it("creates the administrator on a new server, then asks for preferences", async () => {
+  it("creates the administrator, then asks for preferences and a journey", async () => {
     const fresh = { ...user, onboarded_at: null };
     const calls = mockCore(signedOut, (command, args) => {
       if (command === "create_account") return fresh;
       if (command !== "api_request") return undefined;
-      if (requestOf(args).method === "PATCH") return response(user);
+      const { method, path, body } = requestOf(args);
+      if (method === "PATCH") {
+        return response(body?.includes("onboarding_complete") ? user : fresh);
+      }
+      if (path === "/api/v1/categories" || path === "/api/v1/journeys") {
+        return response({ items: [] });
+      }
       return metaResponse({ ...meta, setup_required: true });
     });
     const ui = renderApp();
@@ -234,18 +251,18 @@ describe("signing in", () => {
     await ui.click(screen.getByLabelText("Sat"));
     await ui.click(screen.getByLabelText("Sun"));
     await ui.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("heading", { name: "Add your first journey" })).toBeTruthy();
+    await ui.click(screen.getByRole("button", { name: "Skip for now" }));
     expect(await screen.findByRole("navigation", { name: "Main" })).toBeTruthy();
 
-    const patch = calls
+    const patches = calls
       .filter((call) => call.command === "api_request")
       .map((call) => requestOf(call.args))
-      .find((request) => request.method === "PATCH");
-    expect(JSON.parse(patch?.body ?? "{}")).toMatchObject({
-      working_days: 31,
-      active_limit: 5,
-      week_start: 1,
-      onboarding_complete: true,
-    });
+      .filter((request) => request.method === "PATCH")
+      .map((request) => JSON.parse(request.body ?? "{}"));
+    expect(patches[0]).toMatchObject({ working_days: 31, active_limit: 5, week_start: 1 });
+    expect(patches[0]).not.toHaveProperty("onboarding_complete");
+    expect(patches[1]).toEqual({ onboarding_complete: true });
   });
 });
 

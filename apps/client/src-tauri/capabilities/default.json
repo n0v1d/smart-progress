@@ -13,6 +13,10 @@
     "allow-sign-in",
     "allow-create-account",
     "allow-sign-out",
-    "core:window:allow-set-theme"
+    "core:window:allow-set-theme",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "http://*" }]
+    }
   ]
 }

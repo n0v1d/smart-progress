@@ -7,7 +7,7 @@ pub mod routes;
 pub mod security;
 pub mod services;
 
-use std::{sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use axum::{Json, Router, extract::DefaultBodyLimit, http::StatusCode, routing::get};
 use sqlx::PgPool;
@@ -27,6 +27,7 @@ use crate::{config::AuthConfig, error::ApiError, rate_limit::RateLimiter};
 pub struct AppState {
     pub pool: PgPool,
     pub auth: Arc<AuthState>,
+    pub upload_dir: Arc<PathBuf>,
 }
 
 impl AppState {
@@ -39,7 +40,14 @@ impl AppState {
                 by_account: RateLimiter::new(10, Duration::from_secs(15 * 60)),
                 decoy: OnceCell::new(),
             }),
+            upload_dir: Arc::new(PathBuf::from("data/uploads")),
         }
+    }
+
+    #[must_use]
+    pub fn with_uploads(mut self, directory: PathBuf) -> Self {
+        self.upload_dir = Arc::new(directory);
+        self
     }
 }
 
@@ -83,6 +91,21 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::me::change_password))
         .routes(routes!(routes::devices::list))
         .routes(routes!(routes::devices::rename, routes::devices::revoke))
+        .routes(routes!(routes::journeys::list, routes::journeys::create))
+        .routes(routes!(
+            routes::journeys::show,
+            routes::journeys::update,
+            routes::journeys::delete
+        ))
+        .routes(routes!(routes::journeys::transition))
+        .routes(routes!(routes::journeys::categories))
+        .routes(routes!(routes::journeys::add_metric))
+        .routes(routes!(routes::journeys::delete_metric))
+        .routes(routes!(routes::progress::log))
+        .routes(routes!(routes::progress::void))
+        .routes(routes!(routes::progress::history))
+        .routes(routes!(routes::files::upload))
+        .routes(routes!(routes::files::download))
 }
 
 /// The OpenAPI document as formatted JSON.

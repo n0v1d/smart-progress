@@ -98,6 +98,28 @@ cannot tell the difference.
 In Axum, adding `auth: Auth` to a handler's arguments is enough to require sign-in. The user id comes
 from the token, never from what the request claims.
 
+## Learned while building M3
+
+### Replaying a log
+`crates/domain/src/events.rs` keeps no running total. It sorts the entries by time and applies them one
+by one, so undoing is just skipping a row, and history can never disagree with the total.
+
+### A lock instead of luck
+`services/write.rs` starts every write by updating your own user row. PostgreSQL makes a second write
+wait until the first commits, so two copies of one request cannot both decide they are new.
+
+### Optimistic concurrency
+"I am on page 125" is only safe if nothing changed since you looked. The app sends the `revision` it
+saw; if the row has moved on, the server answers `409` instead of overwriting.
+
+### Money, pages and floating point
+`0.1 + 0.2` is not exactly `0.3` in binary floating point. Amounts are `numeric` in PostgreSQL,
+`Decimal` in Rust and strings in JSON.
+
+### Composite foreign keys
+`FOREIGN KEY (user_id, journey_id)` means a metric can only point at a journey of the same user. The
+database enforces it even if a query is wrong.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

@@ -22,6 +22,8 @@ services:
     ports:
       # Reachable from this machine only. Nginx on the same host proxies to it.
       - "127.0.0.1:${MOMENTUM_PORT:-8080}:8080"
+    volumes:
+      - uploads:/data/uploads
     networks: [internal, web]
     read_only: true
     cap_drop: [ALL]
@@ -52,3 +54,4 @@ networks:
 
 volumes:
   pgdata:
+  uploads:

@@ -1,4 +1,4 @@
-use std::net::SocketAddr;
+use std::{net::SocketAddr, path::PathBuf};
 
 use anyhow::{Context, Result};
 use ipnet::IpNet;
@@ -10,6 +10,8 @@ pub struct Config {
     pub bind_address: SocketAddr,
     pub log_format: LogFormat,
     pub auth: AuthConfig,
+    /// Where uploaded files are kept.
+    pub upload_dir: PathBuf,
 }
 
 #[derive(Clone, Default)]
@@ -79,6 +81,9 @@ impl Config {
                 registration_enabled,
                 trusted_proxies,
             },
+            upload_dir: value("UPLOAD_DIR")
+                .unwrap_or_else(|| "data/uploads".into())
+                .into(),
         })
     }
 }
