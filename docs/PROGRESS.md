@@ -6,7 +6,53 @@
 | M1 Foundation | done: CI passes on macOS (both) and Windows |
 | M2 Accounts and onboarding | done: merged, CI passes on macOS (both) and Windows |
 | M3 Journeys and progress | done: CI passes on macOS (both) and Windows |
-| M4 – M12 | not started |
+| M4 Daily discipline | built and tested on the Mac; not yet deployed |
+| M5 – M12 | not started |
+
+## M4 report (2026-12-28)
+
+**1. Implemented.** A Today page that says where to start, grouped into priorities, scheduled, optional
+and done, with quick +1, logging, undo, "rest today", moving a session and Minimum Effort Mode. Journey,
+global, perfect-day and weekly streaks with freezes. Rest, vacation and sick days. A heatmap (year or
+month, by category, with a day's detail) for everything and for each journey. A Dashboard. Logging work
+for an earlier day. Backup and restore scripts and two Nginx examples.
+
+**2. Files.** Rules: `crates/domain/src/{days,streaks}.rs`. Server: `migrations/0004_daily.sql`,
+`db/days.rs`, `services/{judge,daily}.rs`, `routes/daily.rs`, `tests/daily.rs`. UI: `features/daily/`,
+`features/journeys/QuickAdd.tsx`. Operations: `infrastructure/scripts/`, `infrastructure/nginx/`.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 9. Rules: [CALCULATIONS.md](CALCULATIONS.md).
+
+**4. How it works.** For each journey the server builds one status per day from its plan, its days off
+and its log. Streaks count those statuses. Nothing derived is stored, so editing history or undoing an
+entry simply changes the next answer.
+
+**5. Run locally.** [README](../README.md), unchanged.
+
+**6. Manual tests to try.** Open Today and log until a journey moves to Done, then undo. Turn on Minimum
+Effort Mode. Rest one journey today. Plan a two-day vacation and remove it. Log something for yesterday
+and watch the streak. Select a day in the heatmap. Run `backup.sh`, change something, run `restore.sh`.
+
+**7. Automated results.** 114 Rust tests and 28 UI tests pass; 2 Keychain tests are skipped unless asked
+for. Clippy, rustfmt, Biome and TypeScript are clean and the generated API types are up to date. The
+Docker image builds. A demo database from M3 upgraded to M4. Backup and restore were run against a
+throwaway Compose project: over changed data, onto empty volumes, and with a damaged backup (refused).
+Both Nginx examples pass `nginx -t`.
+
+**8. Limitations.**
+
+- The new screens were checked in a browser against a real server, with a stand-in for the Rust core.
+  The desktop app was built and started, but macOS blocked typing into its sign-in box, so these screens
+  have **not** been used inside the desktop app.
+- Nothing is deployed to the homelab. The Nginx examples have not served real traffic.
+- Days around a timezone change are not yet treated as neutral.
+- Heatmap milestone markers wait for M5; comeback achievements and XP for M7.
+- Every page reads the whole log. Fine for one person for years, but not measured.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M4".
+
+**10. Next.** Deploy it to the homelab (your step, with [DEPLOYMENT.md](DEPLOYMENT.md)) and use it for two
+weeks, as the roadmap advises, before M5 (tasks and milestones).
 
 ## M3 report (2026-12-28)
 

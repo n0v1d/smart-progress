@@ -39,12 +39,22 @@ pub struct MetricRow {
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct ScheduleRow {
     pub journey_id: Uuid,
+    pub effective_from: NaiveDate,
     pub mode: String,
     pub weekdays: Option<i16>,
     pub times_per_week: Option<i16>,
     pub full_target: Option<Decimal>,
     pub min_target: Option<Decimal>,
     pub weekly_target: Option<Decimal>,
+}
+
+/// A stretch of days a journey was not running.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct SpanRow {
+    pub journey_id: Uuid,
+    pub reason: String,
+    pub from_date: NaiveDate,
+    pub to_date: Option<NaiveDate>,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -111,18 +121,33 @@ pub async fn metric(
     .await
 }
 
-/// The newest version of each journey's plan.
+/// Every version of each journey's plan, oldest first.
 pub async fn schedules(
     db: &mut PgConnection,
     user_id: Uuid,
     journey: Option<Uuid>,
 ) -> Result<Vec<ScheduleRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT DISTINCT ON (journey_id)
-                journey_id, mode, weekdays, times_per_week, full_target, min_target, weekly_target
+        "SELECT journey_id, effective_from, mode, weekdays, times_per_week, full_target,
+                min_target, weekly_target
          FROM schedule_versions
          WHERE user_id = $1 AND ($2::uuid IS NULL OR journey_id = $2)
-         ORDER BY journey_id, effective_from DESC",
+         ORDER BY journey_id, effective_from",
+    )
+    .bind(user_id)
+    .bind(journey)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn spans(
+    db: &mut PgConnection,
+    user_id: Uuid,
+    journey: Option<Uuid>,
+) -> Result<Vec<SpanRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT journey_id, reason, from_date, to_date FROM journey_pauses
+         WHERE user_id = $1 AND ($2::uuid IS NULL OR journey_id = $2)",
     )
     .bind(user_id)
     .bind(journey)

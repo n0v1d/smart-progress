@@ -1,3 +1,4 @@
+pub mod days;
 pub mod events;
 pub mod journeys;
 pub mod sessions;

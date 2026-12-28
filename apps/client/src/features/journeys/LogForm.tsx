@@ -1,4 +1,4 @@
-import type { Journey, Metric } from "@momentum/shared-types";
+import type { Journey, Metric, ProgressEntry } from "@momentum/shared-types";
 import { Button, Input, Select } from "@momentum/ui";
 import { useMutation } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -6,7 +6,7 @@ import { ErrorNote } from "../../components";
 import { api, dataFrom } from "../../lib/api";
 import { errorFrom } from "../../lib/native";
 import { idempotent, useOperationKey } from "../../lib/operation";
-import { formatAmount } from "./format";
+import { addDays, formatAmount, formatDay } from "./format";
 import { useRefresh, useReload } from "./queries";
 
 function kindLabel(kind: string, method: string) {
@@ -17,7 +17,18 @@ function kindLabel(kind: string, method: string) {
 }
 
 /** Logs progress on one measure, with an undo for the entry just made. */
-export function LogForm({ journey, metric }: { journey: Journey; metric: Metric }) {
+export function LogForm({
+  journey,
+  metric,
+  onLogged,
+}: {
+  journey: Journey;
+  metric: Metric;
+  onLogged?: (journey: Journey, entry: ProgressEntry) => void;
+}) {
+  const today = journey.today.date;
+  /* Empty means today: the server uses the moment it arrives. */
+  const [on, setOn] = useState("");
   const [kind, setKind] = useState(metric.kinds[0] ?? "add");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -34,6 +45,7 @@ export function LogForm({ journey, metric }: { journey: Journey; metric: Metric 
         amount: amount.trim(),
         note: note.trim(),
         base_revision: kind === "add" ? null : metric.revision,
+        on: kind === "add" && on && on !== today ? on : null,
       };
       const key = logKey.keyFor(entry);
       return dataFrom(
@@ -47,7 +59,9 @@ export function LogForm({ journey, metric }: { journey: Journey; metric: Metric 
       logKey.done();
       setAmount("");
       setNote("");
+      setOn("");
       undo.reset();
+      onLogged?.(logged.journey, logged.event);
       refresh(logged.journey);
     },
     onError: (error) => {
@@ -85,7 +99,7 @@ export function LogForm({ journey, metric }: { journey: Journey; metric: Metric 
       <div className="flex flex-wrap items-center gap-2">
         <Select
           aria-label="What to record"
-          className="w-48"
+          className="w-40"
           value={kind}
           onChange={(event) => setKind(event.target.value)}
         >
@@ -104,9 +118,20 @@ export function LogForm({ journey, metric }: { journey: Journey; metric: Metric 
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
         />
+        {kind === "add" && (
+          <Input
+            type="date"
+            aria-label="Date"
+            className="w-38"
+            min={addDays(today, -365)}
+            max={today}
+            value={on || today}
+            onChange={(event) => setOn(event.target.value)}
+          />
+        )}
         <Input
           aria-label="Note"
-          className="min-w-40 flex-1"
+          className="min-w-32 flex-1"
           placeholder="Note (optional)"
           maxLength={500}
           value={note}
@@ -120,7 +145,7 @@ export function LogForm({ journey, metric }: { journey: Journey; metric: Metric 
       {logged && (
         <p role="status" className="flex items-center gap-2 text-muted">
           {logged.kind === "add"
-            ? `Logged ${formatAmount(logged.amount, metric)}.`
+            ? `Logged ${formatAmount(logged.amount, metric)}${logged.local_date === today ? "" : ` for ${formatDay(logged.local_date)}`}.`
             : `Total is now ${formatAmount(logged.amount, metric)}.`}
           <Button variant="ghost" disabled={undo.isPending} onClick={() => undo.mutate(logged.id)}>
             Undo

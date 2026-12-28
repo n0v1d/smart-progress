@@ -15,6 +15,7 @@ const user = {
   working_days: 31,
   active_limit: 5,
   theme: "system",
+  freezes_per_month: 2,
   onboarded_at: "2026-12-28T00:00:00Z",
 };
 
@@ -49,10 +50,17 @@ const journey = {
   },
   other_metrics: [],
   schedule: null,
+  streak: null,
+  week: null,
+  consistency: null,
+  neglected: false,
   today: {
     date: "2026-12-28",
     credit: "0",
     scheduled: true,
+    status: "pending",
+    left_min: "1",
+    left_full: "3",
     full_target: "3",
     min_target: "1",
     min_mark: 27,
@@ -60,6 +68,21 @@ const journey = {
   },
   links: [],
 };
+
+const emptyToday = {
+  date: "2026-12-28",
+  day_off: null,
+  start_here: null,
+  items: [],
+  completion_full: null,
+  completion_min: null,
+  planned: 0,
+  met_min: 0,
+  met_full: 0,
+  global_streak: { current: 0, best: 0, unit: "days" },
+  upcoming: [],
+};
+const emptyRange = { from: "2026-12-01", to: "2026-12-28" };
 
 interface Sent {
   method: string;
@@ -74,8 +97,8 @@ const reply = (body: unknown, status = 200) => ({
   body: JSON.stringify(body),
 });
 
-/** A signed-in app. `handle` answers writes; reads show one journey. */
-function start(handle: (sent: Sent) => unknown, journeys: object[] = [journey]) {
+/** A signed-in app on the Journeys page. `handle` answers writes; reads show one journey. */
+async function start(handle: (sent: Sent) => unknown, journeys: object[] = [journey]) {
   const writes: Sent[] = [];
   mockIPC((command, payload) => {
     if (command === "get_server_config") {
@@ -97,6 +120,8 @@ function start(handle: (sent: Sent) => unknown, journeys: object[] = [journey]) 
       writes.push(sent);
       return handle(sent);
     }
+    if (sent.path === "/api/v1/today") return reply(emptyToday);
+    if (sent.path.startsWith("/api/v1/heatmap")) return reply({ ...emptyRange, days: [] });
     if (sent.path === "/api/v1/journeys") return reply({ items: journeys });
     if (sent.path === "/api/v1/categories") return reply({ items: [] });
     if (sent.path.includes("/history")) return reply({ items: [], next_cursor: null });
@@ -107,7 +132,9 @@ function start(handle: (sent: Sent) => unknown, journeys: object[] = [journey]) 
       <App />
     </QueryClientProvider>,
   );
-  return { writes, ui: userEvent.setup() };
+  const ui = userEvent.setup();
+  await ui.click(await screen.findByRole("link", { name: "Journeys" }));
+  return { writes, ui };
 }
 
 const logged = (sent: Sent) =>
@@ -115,7 +142,7 @@ const logged = (sent: Sent) =>
 
 describe("journeys", () => {
   it("creates 26 of 100 videos with the user's working days as the plan", async () => {
-    const { writes, ui } = start(() => reply(journey, 201), []);
+    const { writes, ui } = await start(() => reply(journey, 201), []);
 
     await ui.click(await screen.findByRole("button", { name: "Create your first journey" }));
     await ui.type(screen.getByLabelText("Name"), "Video course");
@@ -140,7 +167,7 @@ describe("journeys", () => {
   });
 
   it("stores time goals typed in hours as minutes", async () => {
-    const { writes, ui } = start(() => reply(journey, 201), []);
+    const { writes, ui } = await start(() => reply(journey, 201), []);
 
     await ui.click(await screen.findByRole("button", { name: "Create your first journey" }));
     await ui.type(screen.getByLabelText("Name"), "Programming");
@@ -156,7 +183,7 @@ describe("journeys", () => {
 
   it("retries +1 with the same key, and uses a new one for the next", async () => {
     let fail = true;
-    const { writes, ui } = start((sent) => {
+    const { writes, ui } = await start((sent) => {
       if (!fail) return logged(sent);
       fail = false;
       return Promise.reject({ code: "timeout", message: "The server took too long." });
@@ -180,7 +207,7 @@ describe("journeys", () => {
   });
 
   it("sends the revision it saw when setting a total", async () => {
-    const { writes, ui } = start(logged);
+    const { writes, ui } = await start(logged);
 
     await ui.click(await screen.findByRole("link", { name: /Video course/ }));
     expect(await screen.findByText("26 of 100 videos")).toBeTruthy();
@@ -198,7 +225,7 @@ describe("journeys", () => {
       ...journey,
       metric: { ...journey.metric, current },
     });
-    const { writes, ui } = start((sent) =>
+    const { writes, ui } = await start((sent) =>
       sent.path.endsWith("/void")
         ? reply(showing("26"))
         : reply({ journey: showing("28"), event: { ...sent.body } }, 201),
@@ -215,7 +242,7 @@ describe("journeys", () => {
   });
 
   it("asks before deleting", async () => {
-    const { writes, ui } = start(() => ({ status: 204, headers: {}, body: "" }));
+    const { writes, ui } = await start(() => ({ status: 204, headers: {}, body: "" }));
 
     await ui.click(await screen.findByRole("link", { name: /Video course/ }));
     await ui.click(await screen.findByRole("button", { name: "Delete" }));

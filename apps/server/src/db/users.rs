@@ -18,6 +18,8 @@ pub struct User {
     /// One bit per day, Monday first.
     pub working_days: i16,
     pub active_limit: i16,
+    /// Missed days each streak forgives in a month.
+    pub freezes_per_month: i16,
     /// `system`, `light` or `dark`.
     pub theme: String,
     /// Empty until the preferences step of onboarding is finished.
@@ -32,6 +34,7 @@ pub struct Changes {
     pub week_start: Option<i16>,
     pub working_days: Option<i16>,
     pub active_limit: Option<i16>,
+    pub freezes_per_month: Option<i16>,
     pub theme: Option<String>,
     pub onboarding_complete: bool,
 }
@@ -46,6 +49,7 @@ fn from_row(row: &PgRow) -> Result<User, sqlx::Error> {
         week_start: row.try_get("week_start")?,
         working_days: row.try_get("working_days")?,
         active_limit: row.try_get("active_limit")?,
+        freezes_per_month: row.try_get("freezes_per_month")?,
         theme: row.try_get("theme")?,
         onboarded_at: row.try_get("onboarded_at")?,
     })
@@ -134,6 +138,7 @@ pub async fn update(
              active_limit = COALESCE($6, active_limit),
              theme        = COALESCE($7, theme),
              onboarded_at = CASE WHEN $8 THEN COALESCE(onboarded_at, now()) ELSE onboarded_at END,
+             freezes_per_month = COALESCE($9, freezes_per_month),
              updated_at   = now()
          WHERE id = $1
          RETURNING *",
@@ -146,6 +151,7 @@ pub async fn update(
     .bind(changes.active_limit)
     .bind(&changes.theme)
     .bind(changes.onboarding_complete)
+    .bind(changes.freezes_per_month)
     .fetch_one(db)
     .await?;
     from_row(&row)

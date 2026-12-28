@@ -72,15 +72,20 @@ errors. Repeating a key returns the first answer; reusing it for a different req
 
 ### Daily view
 
-| Method and path                                                | M   |
-| -------------------------------------------------------------- | --- |
-| `GET /today`                                                   | 4   |
-| `GET /dashboard`                                               | 4   |
-| `GET /heatmap?from&to&journey_id&category_id`                  | 4   |
-| `GET /days/{date}`                                             | 4   |
-| `PUT /day-exceptions/{date}` · `DELETE /day-exceptions/{date}` | 4   |
-| `POST /journeys/{id}/reschedule`                               | 4   |
-| `GET /streaks`                                                 | 4   |
+| Method and path                                                    | M   |
+| ------------------------------------------------------------------ | --- |
+| `GET /today` · `GET /dashboard`                                    | 4   |
+| `GET /heatmap?from&to&journey_id&category`                         | 4   |
+| `GET /days/{date}`                                                 | 4   |
+| `POST /day-exceptions` · `DELETE /day-exceptions?from&to&journey_id` | 4 |
+| `POST /journeys/{id}/reschedule`                                   | 4   |
+
+- There is no separate streaks endpoint: streaks come inside journeys, `/today` and `/dashboard`.
+- `/heatmap` answers up to 400 days, 371 when `from` is left out, and lists only days with work or a mark.
+- Days off are ranges of at most 62 days, within a year of today. A range that starts in the past needs `edit_history: true`.
+- Removing days also undoes a session moved **from** one of them.
+- `reschedule` takes `{ "from", "to" }` and works for active plans on set days.
+- A progress entry may carry `on`, a past day up to a year back, for work logged late. Only for `add`.
 
 ### Projects, focus, journal
 

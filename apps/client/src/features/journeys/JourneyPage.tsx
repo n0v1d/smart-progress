@@ -8,9 +8,10 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmButton, ErrorNote } from "../../components";
 import { api, dataFrom, ensureOk } from "../../lib/api";
 import { idempotent, useOperationKey } from "../../lib/operation";
+import { Heatmap } from "../daily/Heatmap";
 import { CoverImage } from "./CoverImage";
 import { accentStyle, actionLabel, ICONS, STATUS_LABELS } from "./catalog";
-import { formatAmount, formatDay, formatProgress } from "./format";
+import { formatAmount, formatDay, formatDone, formatProgress, plural } from "./format";
 import { History } from "./History";
 import { JourneyForm } from "./JourneyForm";
 import { LogForm } from "./LogForm";
@@ -98,11 +99,15 @@ export function EditJourneyPage({ user }: { user: User }) {
   );
 }
 
-export function JourneyPage() {
-  return <WithJourney>{(journey) => <Detail key={journey.id} journey={journey} />}</WithJourney>;
+export function JourneyPage({ user }: { user: User }) {
+  return (
+    <WithJourney>
+      {(journey) => <Detail key={journey.id} journey={journey} weekStart={user.week_start} />}
+    </WithJourney>
+  );
 }
 
-function Detail({ journey }: { journey: Journey }) {
+function Detail({ journey, weekStart }: { journey: Journey; weekStart: number }) {
   const navigate = useNavigate();
   const refresh = useRefresh();
   const reload = useReload();
@@ -191,7 +196,7 @@ function Detail({ journey }: { journey: Journey }) {
         {journey.status === "active" && (
           <p className="tabular-nums">
             {today.scheduled && today.full_target && today.min_target
-              ? `Today: ${today.credit} of ${formatAmount(today.full_target, metric)} (minimum ${shortAmount(today.min_target, metric)})`
+              ? `Today: ${formatDone(today.credit, today.full_target, metric)} (minimum ${shortAmount(today.min_target, metric)})`
               : `Nothing planned today. Done today: ${formatAmount(today.credit, metric)}`}
           </p>
         )}
@@ -215,8 +220,13 @@ function Detail({ journey }: { journey: Journey }) {
       {journey.schedule && (
         <Section title="Daily plan">
           <p>{describePlan(journey)}</p>
+          {journey.streak && <p className="mt-1 text-muted">{describeStreak(journey)}</p>}
         </Section>
       )}
+
+      <Section title="Activity">
+        <Heatmap journeyId={journey.id} weekStart={weekStart} />
+      </Section>
 
       {(journey.description || journey.motivation) && (
         <Section title="About">
@@ -300,6 +310,19 @@ function describePlan({ schedule, metric }: Journey) {
     ? `, ${formatAmount(schedule.weekly_target, metric)} a week`
     : "";
   return `${days}: ${formatAmount(schedule.full_target, metric)}, at least ${shortAmount(schedule.min_target, metric)}${weekly}.`;
+}
+
+function describeStreak({ streak, week, consistency }: Journey) {
+  if (!streak) return "";
+  const word = streak.unit === "weeks" ? "week" : "day";
+  return [
+    `Streak: ${plural(streak.current, word)}`,
+    `best ${streak.best}`,
+    week && `${week.done} of ${week.needed} this week`,
+    typeof consistency === "number" && `${consistency}% consistent over 30 days`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function Links({ links }: { links: Journey["links"] }) {

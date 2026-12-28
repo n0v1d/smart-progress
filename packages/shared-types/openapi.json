@@ -252,6 +252,152 @@
         }
       }
     },
+    "/api/v1/dashboard": {
+      "get": {
+        "tags": [
+          "daily"
+        ],
+        "operationId": "dashboard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/day-exceptions": {
+      "post": {
+        "tags": [
+          "daily"
+        ],
+        "operationId": "set_days",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDaysOff"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "daily"
+        ],
+        "operationId": "clear_days",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "journey_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/days/{date}": {
+      "get": {
+        "tags": [
+          "daily"
+        ],
+        "operationId": "day",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices": {
       "get": {
         "tags": [
@@ -424,6 +570,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FileContent"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/heatmap": {
+      "get": {
+        "tags": [
+          "daily"
+        ],
+        "operationId": "heatmap",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "journey_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Heatmap"
                 }
               }
             }
@@ -762,6 +973,56 @@
               }
             }
           },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/journeys/{id}/reschedule": {
+      "post": {
+        "tags": [
+          "daily"
+        ],
+        "operationId": "reschedule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reschedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
           "422": {
             "content": {
               "application/problem+json": {
@@ -1129,6 +1390,34 @@
         }
       }
     },
+    "/api/v1/today": {
+      "get": {
+        "tags": [
+          "daily"
+        ],
+        "operationId": "today",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health/live": {
       "get": {
         "tags": [
@@ -1278,6 +1567,308 @@
         },
         "additionalProperties": false
       },
+      "Dashboard": {
+        "type": "object",
+        "required": [
+          "date",
+          "global_streak",
+          "perfect_streak",
+          "weekly_streak",
+          "freezes_left",
+          "planned",
+          "met_min",
+          "week",
+          "deadlines",
+          "completed",
+          "neglected"
+        ],
+        "properties": {
+          "completed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "description": "Finished in the last 30 days."
+          },
+          "completion_full": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "continue_journey": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Journey",
+                "description": "The journey last worked on."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "deadlines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deadline"
+            }
+          },
+          "freezes_left": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Freezes the global streak has left this month.",
+            "minimum": 0
+          },
+          "global_streak": {
+            "$ref": "#/components/schemas/Streak"
+          },
+          "met_min": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "neglected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            }
+          },
+          "perfect_streak": {
+            "$ref": "#/components/schemas/Streak"
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "week": {
+            "$ref": "#/components/schemas/WeekStats"
+          },
+          "weekly_streak": {
+            "$ref": "#/components/schemas/Streak"
+          }
+        }
+      },
+      "DayEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "method",
+          "unit_label",
+          "note",
+          "occurred_at"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "unit_label": {
+            "type": "string"
+          }
+        }
+      },
+      "DayJourney": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "accent",
+          "method",
+          "unit_label",
+          "status",
+          "credit",
+          "entries"
+        ],
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "credit": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayEntry"
+            }
+          },
+          "full_target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "method": {
+            "type": "string"
+          },
+          "min_target": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "off": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A day off set on this journey alone."
+          },
+          "status": {
+            "type": "string",
+            "description": "`met_full`, `met_min`, `pending`, `missed`, `frozen`, `rest`, `excused`,\n`paused` or `not_scheduled`."
+          },
+          "unit_label": {
+            "type": "string"
+          }
+        }
+      },
+      "DayOff": {
+        "type": "object",
+        "description": "Days off of one kind in a row.",
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "journey_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Empty when it applies to every journey."
+          },
+          "journey_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "`rest`, `vacation`, `sick` or `extra` (a session moved here)."
+          },
+          "moved_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "For a moved session, the day it came from."
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "DayView": {
+        "type": "object",
+        "required": [
+          "date",
+          "minutes",
+          "journeys"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "day_off": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set when the day is off for every journey."
+          },
+          "journeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayJourney"
+            }
+          },
+          "minutes": {
+            "type": "string",
+            "description": "Time spent, from journeys and measures that track it."
+          }
+        }
+      },
+      "Deadline": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "deadline",
+          "days_left"
+        ],
+        "properties": {
+          "days_left": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Negative once it has passed."
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "Device": {
         "allOf": [
           {
@@ -1389,6 +1980,57 @@
           }
         }
       },
+      "HeatCell": {
+        "type": "object",
+        "required": [
+          "date",
+          "level"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0 (nothing) to 4.",
+            "minimum": 0
+          },
+          "mark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`rest`, `excused`, `frozen`, `missed` or `paused`."
+          }
+        }
+      },
+      "Heatmap": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeatCell"
+            },
+            "description": "Only the days with work or a mark."
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
       "HistoryPage": {
         "type": "object",
         "required": [
@@ -1429,6 +2071,7 @@
           "metric",
           "other_metrics",
           "today",
+          "neglected",
           "links"
         ],
         "properties": {
@@ -1447,6 +2090,15 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "consistency": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Share of planned days met over the last 30, in percent.",
+            "minimum": 0
           },
           "cover_file_id": {
             "type": [
@@ -1487,6 +2139,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "neglected": {
+            "type": "boolean",
+            "description": "Active, but left alone for a while."
           },
           "next_action": {
             "type": "string"
@@ -1530,8 +2186,30 @@
             "type": "string",
             "description": "`idea`, `planned`, `active`, `paused`, `completed`, `archived` or `discontinued`."
           },
+          "streak": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Streak",
+                "description": "Empty without a daily plan."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "today": {
             "$ref": "#/components/schemas/Today"
+          },
+          "week": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Week",
+                "description": "This week, for an \"N times a week\" plan."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -1800,6 +2478,57 @@
           }
         }
       },
+      "Named": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "NewDaysOff": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "properties": {
+          "edit_history": {
+            "type": "boolean",
+            "description": "Required when `from` has passed."
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "journey_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Leave out for every journey."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`rest`, `vacation` or `sick`."
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false
+      },
       "NewEvent": {
         "type": "object",
         "required": [
@@ -1843,6 +2572,14 @@
             ],
             "format": "date-time",
             "description": "Now, when left out."
+          },
+          "on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Instead of `occurred_at`: the day the work was done, for something\nlogged late. Only for `add`, up to a year back."
           },
           "replaces_id": {
             "type": [
@@ -2041,6 +2778,24 @@
         },
         "additionalProperties": false
       },
+      "Reschedule": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false
+      },
       "Schedule": {
         "type": "object",
         "required": [
@@ -2136,13 +2891,38 @@
           }
         }
       },
+      "Streak": {
+        "type": "object",
+        "required": [
+          "current",
+          "best",
+          "unit"
+        ],
+        "properties": {
+          "best": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "current": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "unit": {
+            "type": "string",
+            "description": "`days` or `weeks`."
+          }
+        }
+      },
       "Today": {
         "type": "object",
         "description": "How today stands, in the user's timezone.",
         "required": [
           "date",
           "credit",
-          "scheduled"
+          "scheduled",
+          "status"
         ],
         "properties": {
           "credit": {
@@ -2167,6 +2947,19 @@
             ],
             "description": "Today's targets, smaller on the final stretch."
           },
+          "left_full": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "left_min": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Still to do today to reach each target."
+          },
           "min_mark": {
             "type": [
               "number",
@@ -2184,6 +2977,107 @@
           "scheduled": {
             "type": "boolean",
             "description": "False when there is no plan, or today is not one of its days."
+          },
+          "status": {
+            "type": "string",
+            "description": "`met_full`, `met_min`, `pending`, `not_scheduled`, `rest`, `excused` or `paused`."
+          }
+        }
+      },
+      "TodayItem": {
+        "type": "object",
+        "required": [
+          "group",
+          "journey"
+        ],
+        "properties": {
+          "group": {
+            "type": "string",
+            "description": "`priority`, `scheduled`, `optional` or `done`."
+          },
+          "journey": {
+            "$ref": "#/components/schemas/Journey"
+          }
+        }
+      },
+      "TodayView": {
+        "type": "object",
+        "required": [
+          "date",
+          "items",
+          "planned",
+          "met_min",
+          "met_full",
+          "global_streak",
+          "upcoming"
+        ],
+        "properties": {
+          "completion_full": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How much of today's plan is done, in percent. Empty with nothing planned.",
+            "minimum": 0
+          },
+          "completion_min": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "day_off": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set when today is off for every journey."
+          },
+          "global_streak": {
+            "$ref": "#/components/schemas/Streak"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayItem"
+            }
+          },
+          "met_full": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "met_min": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "start_here": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The journey to begin with."
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayOff"
+            },
+            "description": "Days off from today onwards."
           }
         }
       },
@@ -2237,6 +3131,14 @@
               "null"
             ]
           },
+          "freezes_per_month": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0 to 10."
+          },
           "onboarding_complete": {
             "type": [
               "boolean",
@@ -2284,6 +3186,7 @@
           "week_start",
           "working_days",
           "active_limit",
+          "freezes_per_month",
           "theme"
         ],
         "properties": {
@@ -2296,6 +3199,11 @@
           },
           "email": {
             "type": "string"
+          },
+          "freezes_per_month": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Missed days each streak forgives in a month."
           },
           "id": {
             "type": "string",
@@ -2330,6 +3238,55 @@
             "type": "integer",
             "format": "int32",
             "description": "One bit per day, Monday first."
+          }
+        }
+      },
+      "Week": {
+        "type": "object",
+        "required": [
+          "done",
+          "needed"
+        ],
+        "properties": {
+          "done": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "needed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "WeekStats": {
+        "type": "object",
+        "required": [
+          "planned",
+          "met",
+          "entries",
+          "minutes"
+        ],
+        "properties": {
+          "entries": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "met": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "minutes": {
+            "type": "string"
+          },
+          "planned": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Planned journey-days so far this week, and how many met their minimum.",
+            "minimum": 0
           }
         }
       }

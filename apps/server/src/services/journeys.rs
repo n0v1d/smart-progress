@@ -1,15 +1,15 @@
 //! Journeys: reading them with their numbers worked out, and changing them.
 //! The calculations themselves live in `momentum_domain`.
 
-use std::collections::HashMap;
-
 use axum::http::StatusCode;
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use momentum_domain::{
+    days::{self, Day},
     events::{self, Kind},
     progress,
     schedule::{Mode, Plan},
     status::Status,
+    streaks::Unit,
     tracking::Method,
 };
 use rust_decimal::{Decimal, prelude::ToPrimitive};
@@ -22,12 +22,15 @@ use uuid::Uuid;
 use crate::{
     db::{
         events::EventRow,
-        journeys::{self, JourneyRow, MetricRow, ScheduleRow},
+        journeys::{self, JourneyRow, MetricRow},
         users,
     },
     error::ApiError,
     extract::Operation,
-    services::write::{Begin, Saved, Write},
+    services::{
+        judge::{Judged, Judgement, judge},
+        write::{Begin, Saved, Write},
+    },
 };
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -56,6 +59,14 @@ pub struct Journey {
     pub other_metrics: Vec<Metric>,
     pub schedule: Option<Schedule>,
     pub today: Today,
+    /// Empty without a daily plan.
+    pub streak: Option<Streak>,
+    /// This week, for an "N times a week" plan.
+    pub week: Option<Week>,
+    /// Share of planned days met over the last 30, in percent.
+    pub consistency: Option<u32>,
+    /// Active, but left alone for a while.
+    pub neglected: bool,
     pub links: Vec<JourneyLink>,
 }
 
@@ -98,12 +109,32 @@ pub struct Today {
     pub credit: String,
     /// False when there is no plan, or today is not one of its days.
     pub scheduled: bool,
+    /// `met_full`, `met_min`, `pending`, `not_scheduled`, `rest`, `excused` or `paused`.
+    pub status: String,
+    /// Still to do today to reach each target.
+    pub left_min: Option<String>,
+    pub left_full: Option<String>,
     /// Today's targets, smaller on the final stretch.
     pub full_target: Option<String>,
     pub min_target: Option<String>,
     /// Where today's targets sit on the progress track, in percent.
     pub min_mark: Option<f64>,
     pub full_mark: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+pub struct Streak {
+    pub current: u32,
+    pub best: u32,
+    /// `days` or `weeks`.
+    #[schema(value_type = String)]
+    pub unit: &'static str,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+pub struct Week {
+    pub done: u32,
+    pub needed: u32,
 }
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize, ToSchema)]
@@ -220,20 +251,6 @@ pub fn domain_event(row: &EventRow) -> Result<events::Event, ApiError> {
     })
 }
 
-fn plan_from(row: &ScheduleRow) -> Option<Plan> {
-    let mode = match row.mode.as_str() {
-        "weekdays" => Mode::Weekdays(u8::try_from(row.weekdays?).ok()?),
-        "times_per_week" => Mode::TimesPerWeek(u8::try_from(row.times_per_week?).ok()?),
-        _ => return None,
-    };
-    Some(Plan {
-        mode,
-        full_target: row.full_target?,
-        min_target: row.min_target?,
-        weekly_target: row.weekly_target,
-    })
-}
-
 fn schedule_view(plan: &Plan) -> Schedule {
     let (mode, weekdays, times_per_week) = match plan.mode {
         Mode::Weekdays(days) => ("weekdays", Some(i16::from(days)), None),
@@ -280,25 +297,23 @@ fn metric_view(row: &MetricRow, history: &events::History) -> Metric {
     }
 }
 
-fn today_view(
-    date: NaiveDate,
-    plan: Option<&Plan>,
-    target: Option<Decimal>,
-    history: &events::History,
-) -> Today {
-    let credit = history.credit(date);
-    let start_of_day = history.current - credit;
-    let scheduled = plan.is_some_and(|plan| plan.is_scheduled(date));
-    let targets = plan
-        .filter(|_| scheduled)
-        .map(|plan| plan.day_targets(target, start_of_day));
+fn today_view(judged: &Judged, day: &Day) -> Today {
+    let history = &judged.history;
+    let target = judged.primary.target_value;
+    let start_of_day = history.current - day.credit;
+    let scheduled = day.planned();
+    let targets = day.targets.filter(|_| scheduled);
     let mark = |extra: Decimal| {
         progress::percent(start_of_day + extra, target?).and_then(|p| p.round_dp(1).to_f64())
     };
+    let left = |goal: Decimal| amount((goal - day.credit).max(Decimal::ZERO));
     Today {
-        date,
-        credit: amount(credit),
+        date: day.date,
+        credit: amount(day.credit),
         scheduled,
+        status: day.status.name().into(),
+        left_min: targets.map(|(_, min)| left(min)),
+        left_full: targets.map(|(full, _)| left(full)),
         full_target: targets.map(|(full, _)| amount(full)),
         min_target: targets.map(|(_, min)| amount(min)),
         min_mark: targets.and_then(|(_, min)| mark(min)),
@@ -312,44 +327,49 @@ pub async fn load(
     user_id: Uuid,
     only: Option<Uuid>,
 ) -> Result<Vec<Journey>, ApiError> {
-    let date = today(db, user_id).await?;
-    let rows = journeys::list(db, user_id, only).await?;
-    let metrics = journeys::metrics(db, user_id, only).await?;
-    let schedules = journeys::schedules(db, user_id, only).await?;
-    let links = journeys::links(db, user_id, only).await?;
-    let mut log: HashMap<Uuid, Vec<events::Event>> = HashMap::new();
-    for row in crate::db::events::list(db, user_id, only).await? {
-        log.entry(row.metric_id)
-            .or_default()
-            .push(domain_event(&row)?);
-    }
+    let judgement = judge(db, user_id, only).await?;
+    views(db, user_id, only, &judgement).await
+}
 
-    rows.into_iter()
-        .map(|row| {
-            let plan = schedules
+/// What the app shows for journeys already judged.
+pub async fn views(
+    db: &mut PgConnection,
+    user_id: Uuid,
+    only: Option<Uuid>,
+    judgement: &Judgement,
+) -> Result<Vec<Journey>, ApiError> {
+    let metrics = journeys::metrics(db, user_id, only).await?;
+    let links = journeys::links(db, user_id, only).await?;
+
+    judgement
+        .journeys
+        .iter()
+        .map(|judged| {
+            let row = &judged.row;
+            let day = judged
+                .timeline(&judgement.everyone)
+                .day(judgement.today, judgement.today);
+            let others = metrics
                 .iter()
-                .find(|s| s.journey_id == row.id)
-                .and_then(plan_from);
-            let history = |metric: &MetricRow| {
-                events::fold(
-                    metric.start_value,
-                    log.get(&metric.id).map_or(&[][..], Vec::as_slice),
-                )
-            };
-            let own = || metrics.iter().filter(|m| m.journey_id == row.id);
-            let primary = own()
-                .find(|m| m.is_primary)
-                .ok_or_else(|| ApiError::Unexpected(format!("journey {} has no metric", row.id)))?;
-            let primary_history = history(primary);
-            Ok(view(
-                &row,
-                metric_view(primary, &primary_history),
-                own()
-                    .filter(|m| !m.is_primary)
-                    .map(|m| metric_view(m, &history(m)))
-                    .collect(),
-                plan.as_ref().map(schedule_view),
-                today_view(date, plan.as_ref(), primary.target_value, &primary_history),
+                .filter(|m| m.journey_id == row.id && !m.is_primary)
+                .map(|m| {
+                    let history = events::fold(
+                        m.start_value,
+                        judgement.log.get(&m.id).map_or(&[][..], Vec::as_slice),
+                    );
+                    metric_view(m, &history)
+                })
+                .collect();
+            let mut journey = view(
+                row,
+                metric_view(&judged.primary, &judged.history),
+                others,
+                judged
+                    .versions
+                    .last()
+                    .and_then(|v| v.plan.as_ref())
+                    .map(schedule_view),
+                today_view(judged, &day),
                 links
                     .iter()
                     .filter(|l| l.journey_id == row.id)
@@ -358,7 +378,22 @@ pub async fn load(
                         url: l.url.clone(),
                     })
                     .collect(),
-            ))
+            );
+            journey.streak = judged.streak.map(|s| Streak {
+                current: s.streak.current,
+                best: s.streak.best,
+                unit: match s.unit {
+                    Unit::Days => "days",
+                    Unit::Weeks => "weeks",
+                },
+            });
+            journey.week = judged.streak.and_then(|s| s.week).map(|w| Week {
+                done: w.done,
+                needed: w.needed,
+            });
+            journey.consistency = days::consistency(&judged.days);
+            journey.neglected = row.status == "active" && days::neglected(&judged.days);
+            Ok(journey)
         })
         .collect()
 }
@@ -401,6 +436,10 @@ fn view(
         other_metrics,
         schedule,
         today,
+        streak: None,
+        week: None,
+        consistency: None,
+        neglected: false,
         links,
     }
 }
@@ -476,6 +515,7 @@ pub async fn create(
     )
     .await?;
     replace_links(&mut write, id, &details.links).await?;
+    open_span(&mut write, id, status, date).await?;
     if let Some(plan) = &details.plan {
         save_plan(&mut write, id, Some(plan), date).await?;
     }
@@ -606,44 +646,58 @@ pub async fn transition(
     .execute(&mut *write.tx)
     .await?;
 
-    // Streaks (milestone 4) need to know which days were paused.
     let date = today(&mut write.tx, user_id).await?;
-    if next == Status::Paused {
-        sqlx::query(
-            "INSERT INTO journey_pauses (user_id, journey_id, from_date, change_seq)
-             VALUES ($1, $2, $3, $4)",
-        )
-        .bind(user_id)
-        .bind(id)
-        .bind(date)
-        .bind(write.seq)
-        .execute(&mut *write.tx)
-        .await?;
-    } else if from == Status::Paused {
-        // The day it resumes is not a paused day.
-        let yesterday = date.checked_sub_days(Days::new(1)).unwrap_or(date);
-        sqlx::query(
-            "UPDATE journey_pauses SET to_date = $3, change_seq = $4
-             WHERE user_id = $1 AND journey_id = $2 AND to_date IS NULL",
-        )
-        .bind(user_id)
-        .bind(id)
-        .bind(yesterday)
-        .bind(write.seq)
-        .execute(&mut *write.tx)
-        .await?;
-        sqlx::query(
-            "DELETE FROM journey_pauses
-             WHERE user_id = $1 AND journey_id = $2 AND to_date < from_date",
-        )
-        .bind(user_id)
-        .bind(id)
-        .execute(&mut *write.tx)
-        .await?;
-    }
+    // The day it starts again belongs to the new state.
+    let yesterday = date.checked_sub_days(Days::new(1)).unwrap_or(date);
+    sqlx::query(
+        "UPDATE journey_pauses SET to_date = $3, change_seq = $4
+         WHERE user_id = $1 AND journey_id = $2 AND to_date IS NULL",
+    )
+    .bind(user_id)
+    .bind(id)
+    .bind(yesterday)
+    .bind(write.seq)
+    .execute(&mut *write.tx)
+    .await?;
+    sqlx::query(
+        "DELETE FROM journey_pauses
+         WHERE user_id = $1 AND journey_id = $2 AND to_date < from_date",
+    )
+    .bind(user_id)
+    .bind(id)
+    .execute(&mut *write.tx)
+    .await?;
+    open_span(&mut write, id, next, date).await?;
 
     let journey = one(&mut write.tx, user_id, id).await?;
     write.finish(StatusCode::OK, &journey).await
+}
+
+/// Records that the journey's days do not count while in this state.
+async fn open_span(
+    write: &mut Write<'_>,
+    journey_id: Uuid,
+    status: Status,
+    from: NaiveDate,
+) -> Result<(), ApiError> {
+    let reason = match status {
+        Status::Active => return Ok(()),
+        Status::Paused => "paused",
+        Status::Completed | Status::Archived | Status::Discontinued => "ended",
+        Status::Idea | Status::Planned => "not_started",
+    };
+    sqlx::query(
+        "INSERT INTO journey_pauses (user_id, journey_id, from_date, reason, change_seq)
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(write.user_id)
+    .bind(journey_id)
+    .bind(from)
+    .bind(reason)
+    .bind(write.seq)
+    .execute(&mut *write.tx)
+    .await?;
+    Ok(())
 }
 
 /// Hides the journey. The rows stay, so that other devices can learn it is gone.

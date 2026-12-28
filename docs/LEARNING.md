@@ -120,6 +120,25 @@ saw; if the row has moved on, the server answers `409` instead of overwriting.
 `FOREIGN KEY (user_id, journey_id)` means a metric can only point at a journey of the same user. The
 database enforces it even if a query is wrong.
 
+## Learned while building M4
+
+### Work it out, or store it?
+A streak could be a number in a column, updated on every write. Then every edit, undo and timezone rule
+must remember to fix it. `services/judge.rs` instead replays your log each time you look. Slower in theory,
+but it cannot be wrong in a different way from the log. Add a cache only when you can measure the need.
+
+### A day has a status, a streak reads statuses
+`crates/domain/src/days.rs` turns facts (plan, days off, entries) into one status per day.
+`streaks.rs` only reads those statuses. Two small steps are easier to test than one clever one.
+
+### Dates are not moments
+"28 December" has no time or timezone. `NaiveDate` in Rust and `date` in PostgreSQL store exactly that;
+a moment (`DateTime<Utc>`) becomes a date only after you choose a timezone.
+
+### Backups are only as good as the restore
+`pg_dump` writes the database to a file; `restore.sh` loads it into a **new** database and renames it over
+the old one only if that worked, so a broken backup cannot destroy good data.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

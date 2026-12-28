@@ -20,6 +20,8 @@ pub struct UpdateMe {
     pub week_start: Option<i16>,
     pub working_days: Option<i16>,
     pub active_limit: Option<i16>,
+    /// 0 to 10.
+    pub freezes_per_month: Option<i16>,
     pub theme: Option<String>,
     /// Send `true` when the preferences step of onboarding is finished.
     pub onboarding_complete: Option<bool>,
@@ -85,6 +87,12 @@ pub async fn update(
             1..=50,
             "active_limit",
             "Choose between 1 and 50.",
+        )?,
+        freezes_per_month: within(
+            input.freezes_per_month,
+            0..=10,
+            "freezes_per_month",
+            "Choose between 0 and 10.",
         )?,
         theme: input.theme,
         onboarding_complete: input.onboarding_complete == Some(true),

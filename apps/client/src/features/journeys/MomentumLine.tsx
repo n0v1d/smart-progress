@@ -21,7 +21,7 @@ export function MomentumLine({
       className="relative h-1.5 w-full rounded-full bg-border"
     >
       <div
-        className="h-full rounded-full bg-(--accent) transition-[width] duration-300 ease-out motion-reduce:transition-none"
+        className="h-full rounded-full bg-[var(--accent,var(--primary))] transition-[width] duration-300 ease-out motion-reduce:transition-none"
         style={{ width: `${percent}%` }}
       />
       {[...new Set(marks)].map(

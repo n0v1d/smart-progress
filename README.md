@@ -3,9 +3,9 @@
 A self-hosted desktop app for finishing what you start: courses, books, projects and habits.
 Tauri v2 and React on the desktop, Rust (Axum) and PostgreSQL on your own server.
 
-**Status: M3 (journeys).** You can create your account, add journeys, log progress and undo it, and
-manage signed-in devices. Streaks and the Today page come next. See [the roadmap](docs/ROADMAP.md) and
-[progress report](docs/PROGRESS.md).
+**Status: M4 (daily discipline).** Add journeys, log progress, and see what to do today: streaks, rest
+days, an activity heatmap and a dashboard. Tasks and milestones come next. See
+[the roadmap](docs/ROADMAP.md) and [progress report](docs/PROGRESS.md).
 
 ## Run the server
 
@@ -88,5 +88,5 @@ DATABASE_URL=postgres://momentum:momentum-dev-only@127.0.0.1:5433/momentum cargo
 | `apps/server` | API server and database migrations |
 | `crates/domain` | calculation rules shared by both |
 | `packages/` | UI components, API client, generated types |
-| `infrastructure/` | Dockerfile; Nginx and backup files arrive later |
+| `infrastructure/` | Dockerfile, Nginx examples, backup and restore scripts |
 | `docs/` | design documents; [the original brief](docs/BRIEF.md) |

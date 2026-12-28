@@ -1,16 +1,14 @@
 import type { Journey } from "@momentum/shared-types";
 import { Button, cn } from "@momentum/ui";
-import { useMutation } from "@tanstack/react-query";
 import { Plus, Target } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../../components";
-import { api, dataFrom } from "../../lib/api";
-import { idempotent, useOperationKey } from "../../lib/operation";
 import { accentStyle, ICONS, STATUS_LABELS } from "./catalog";
-import { formatAmount, formatProgress } from "./format";
+import { formatDone, formatProgress, formatStreak } from "./format";
 import { MomentumLine } from "./MomentumLine";
-import { useJourneys, useRefresh } from "./queries";
+import { canQuickAdd, QuickAdd } from "./QuickAdd";
+import { useJourneys } from "./queries";
 
 const GROUPS = [
   { label: "Active", statuses: ["active", "paused"] },
@@ -97,7 +95,6 @@ export function JourneysPage() {
 function Row({ journey }: { journey: Journey }) {
   const Icon = ICONS[journey.icon] ?? Target;
   const { metric, today } = journey;
-  const quick = journey.status === "active" && ["count", "habit"].includes(metric.method);
 
   return (
     <li className="flex items-center gap-4 py-3" style={accentStyle(journey.accent)}>
@@ -126,54 +123,14 @@ function Row({ journey }: { journey: Journey }) {
           <span className="text-muted text-xs">
             {journey.status === "active"
               ? today.scheduled && today.full_target
-                ? `Today: ${today.credit} of ${formatAmount(today.full_target, metric)}`
+                ? `Today: ${formatDone(today.credit, today.full_target, metric)}`
                 : "Nothing planned today"
               : STATUS_LABELS[journey.status]}
+            {journey.streak && journey.streak.current > 0 && ` · ${formatStreak(journey.streak)}`}
           </span>
         </span>
       </Link>
-      {quick && <QuickAdd journey={journey} />}
+      {canQuickAdd(journey) && <QuickAdd journey={journey} />}
     </li>
-  );
-}
-
-/** One tap for "I did one more". */
-function QuickAdd({ journey }: { journey: Journey }) {
-  const refresh = useRefresh();
-  const operation = useOperationKey();
-  const add = useMutation({
-    mutationFn: () => {
-      const entry = { metric_id: journey.metric.id, kind: "add", amount: "1" };
-      const key = operation.keyFor(entry);
-      return dataFrom(
-        api.POST("/api/v1/progress-events", {
-          params: { header: idempotent(key) },
-          body: { id: key, ...entry },
-        }),
-      );
-    },
-    onSuccess: (logged) => {
-      operation.done();
-      refresh(logged.journey);
-    },
-    networkMode: "always",
-  });
-
-  return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
-      <Button
-        variant="secondary"
-        aria-label={`Add 1 to ${journey.name}`}
-        disabled={add.isPending}
-        onClick={() => add.mutate()}
-      >
-        +1
-      </Button>
-      {add.isError && (
-        <span role="alert" className="text-danger text-xs">
-          Not saved. Try again.
-        </span>
-      )}
-    </div>
   );
 }

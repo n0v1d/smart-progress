@@ -121,6 +121,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/day-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["set_days"];
+        delete: operations["clear_days"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/days/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["day"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices": {
         parameters: {
             query?: never;
@@ -179,6 +227,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["heatmap"];
         put?: never;
         post?: never;
         delete?: never;
@@ -246,6 +310,22 @@ export interface paths {
         put?: never;
         /** Tracks a second thing in a journey, such as hours spent on a course. */
         post: operations["add_metric"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reschedule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -367,6 +447,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["today"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health/live": {
         parameters: {
             query?: never;
@@ -434,6 +530,104 @@ export interface components {
             current_password: string;
             new_password: string;
         };
+        Dashboard: {
+            /** @description Finished in the last 30 days. */
+            completed: components["schemas"]["Named"][];
+            /** Format: int32 */
+            completion_full?: number | null;
+            continue_journey?: components["schemas"]["Journey"] | null;
+            /** Format: date */
+            date: string;
+            deadlines: components["schemas"]["Deadline"][];
+            /**
+             * Format: int32
+             * @description Freezes the global streak has left this month.
+             */
+            freezes_left: number;
+            global_streak: components["schemas"]["Streak"];
+            /** Format: int32 */
+            met_min: number;
+            neglected: components["schemas"]["Named"][];
+            perfect_streak: components["schemas"]["Streak"];
+            /** Format: int32 */
+            planned: number;
+            week: components["schemas"]["WeekStats"];
+            weekly_streak: components["schemas"]["Streak"];
+        };
+        DayEntry: {
+            amount: string;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            method: string;
+            note: string;
+            /** Format: date-time */
+            occurred_at: string;
+            unit_label: string;
+        };
+        DayJourney: {
+            accent: string;
+            credit: string;
+            entries: components["schemas"]["DayEntry"][];
+            full_target?: string | null;
+            icon: string;
+            /** Format: uuid */
+            id: string;
+            method: string;
+            min_target?: string | null;
+            name: string;
+            /** @description A day off set on this journey alone. */
+            off?: string | null;
+            /**
+             * @description `met_full`, `met_min`, `pending`, `missed`, `frozen`, `rest`, `excused`,
+             *     `paused` or `not_scheduled`.
+             */
+            status: string;
+            unit_label: string;
+        };
+        /** @description Days off of one kind in a row. */
+        DayOff: {
+            /** Format: date */
+            from: string;
+            /**
+             * Format: uuid
+             * @description Empty when it applies to every journey.
+             */
+            journey_id?: string | null;
+            journey_name?: string | null;
+            /** @description `rest`, `vacation`, `sick` or `extra` (a session moved here). */
+            kind: string;
+            /**
+             * Format: date
+             * @description For a moved session, the day it came from.
+             */
+            moved_from?: string | null;
+            /** Format: date */
+            to: string;
+        };
+        DayView: {
+            /** Format: date */
+            date: string;
+            /** @description Set when the day is off for every journey. */
+            day_off?: string | null;
+            journeys: components["schemas"]["DayJourney"][];
+            /** @description Time spent, from journeys and measures that track it. */
+            minutes: string;
+        };
+        Deadline: {
+            /**
+             * Format: int64
+             * @description Negative once it has passed.
+             */
+            days_left: number;
+            /** Format: date */
+            deadline: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            percent?: number | null;
+        };
         Device: components["schemas"]["DeviceRow"] & {
             /** @description The device making this request. */
             current: boolean;
@@ -465,6 +659,25 @@ export interface components {
         Health: {
             status: string;
         };
+        HeatCell: {
+            /** Format: date */
+            date: string;
+            /**
+             * Format: int32
+             * @description 0 (nothing) to 4.
+             */
+            level: number;
+            /** @description `rest`, `excused`, `frozen`, `missed` or `paused`. */
+            mark?: string | null;
+        };
+        Heatmap: {
+            /** @description Only the days with work or a mark. */
+            days: components["schemas"]["HeatCell"][];
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
         HistoryPage: {
             /** @description Newest first. */
             items: components["schemas"]["ProgressEntry"][];
@@ -476,6 +689,11 @@ export interface components {
             category?: string | null;
             /** Format: date-time */
             completed_at?: string | null;
+            /**
+             * Format: int32
+             * @description Share of planned days met over the last 30, in percent.
+             */
+            consistency?: number | null;
             /** Format: uuid */
             cover_file_id?: string | null;
             /** Format: date */
@@ -489,6 +707,8 @@ export interface components {
             metric: components["schemas"]["Metric"];
             motivation: string;
             name: string;
+            /** @description Active, but left alone for a while. */
+            neglected: boolean;
             next_action: string;
             /** @description The statuses it can move to from here. */
             next_statuses: string[];
@@ -502,7 +722,9 @@ export interface components {
             start_date: string;
             /** @description `idea`, `planned`, `active`, `paused`, `completed`, `archived` or `discontinued`. */
             status: string;
+            streak?: components["schemas"]["Streak"] | null;
             today: components["schemas"]["Today"];
+            week?: components["schemas"]["Week"] | null;
         };
         /** @description Everything about a journey that can be edited. An update replaces all of it. */
         JourneyInput: {
@@ -588,6 +810,26 @@ export interface components {
             target_value?: string | null;
             unit_label: string;
         };
+        Named: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        NewDaysOff: {
+            /** @description Required when `from` has passed. */
+            edit_history?: boolean;
+            /** Format: date */
+            from: string;
+            /**
+             * Format: uuid
+             * @description Leave out for every journey.
+             */
+            journey_id?: string | null;
+            /** @description `rest`, `vacation` or `sick`. */
+            kind: string;
+            /** Format: date */
+            to: string;
+        };
         NewEvent: {
             amount: string;
             /**
@@ -610,6 +852,12 @@ export interface components {
              * @description Now, when left out.
              */
             occurred_at?: string | null;
+            /**
+             * Format: date
+             * @description Instead of `occurred_at`: the day the work was done, for something
+             *     logged late. Only for `add`, up to a year back.
+             */
+            on?: string | null;
             /**
              * Format: uuid
              * @description Set when editing history: the entry to replace.
@@ -670,6 +918,12 @@ export interface components {
         RenameDevice: {
             name: string;
         };
+        Reschedule: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
         Schedule: {
             full_target: string;
             min_target: string;
@@ -700,6 +954,14 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        Streak: {
+            /** Format: int32 */
+            best: number;
+            /** Format: int32 */
+            current: number;
+            /** @description `days` or `weeks`. */
+            unit: string;
+        };
         /** @description How today stands, in the user's timezone. */
         Today: {
             /** @description Work done today on the primary metric. */
@@ -710,6 +972,9 @@ export interface components {
             full_mark?: number | null;
             /** @description Today's targets, smaller on the final stretch. */
             full_target?: string | null;
+            left_full?: string | null;
+            /** @description Still to do today to reach each target. */
+            left_min?: string | null;
             /**
              * Format: double
              * @description Where today's targets sit on the progress track, in percent.
@@ -718,6 +983,41 @@ export interface components {
             min_target?: string | null;
             /** @description False when there is no plan, or today is not one of its days. */
             scheduled: boolean;
+            /** @description `met_full`, `met_min`, `pending`, `not_scheduled`, `rest`, `excused` or `paused`. */
+            status: string;
+        };
+        TodayItem: {
+            /** @description `priority`, `scheduled`, `optional` or `done`. */
+            group: string;
+            journey: components["schemas"]["Journey"];
+        };
+        TodayView: {
+            /**
+             * Format: int32
+             * @description How much of today's plan is done, in percent. Empty with nothing planned.
+             */
+            completion_full?: number | null;
+            /** Format: int32 */
+            completion_min?: number | null;
+            /** Format: date */
+            date: string;
+            /** @description Set when today is off for every journey. */
+            day_off?: string | null;
+            global_streak: components["schemas"]["Streak"];
+            items: components["schemas"]["TodayItem"][];
+            /** Format: int32 */
+            met_full: number;
+            /** Format: int32 */
+            met_min: number;
+            /** Format: int32 */
+            planned: number;
+            /**
+             * Format: uuid
+             * @description The journey to begin with.
+             */
+            start_here?: string | null;
+            /** @description Days off from today onwards. */
+            upcoming: components["schemas"]["DayOff"][];
         };
         Transition: {
             /** Format: int64 */
@@ -733,6 +1033,11 @@ export interface components {
             /** Format: int32 */
             active_limit?: number | null;
             display_name?: string | null;
+            /**
+             * Format: int32
+             * @description 0 to 10.
+             */
+            freezes_per_month?: number | null;
             /** @description Send `true` when the preferences step of onboarding is finished. */
             onboarding_complete?: boolean | null;
             theme?: string | null;
@@ -747,6 +1052,11 @@ export interface components {
             active_limit: number;
             display_name: string;
             email: string;
+            /**
+             * Format: int32
+             * @description Missed days each streak forgives in a month.
+             */
+            freezes_per_month: number;
             /** Format: uuid */
             id: string;
             /**
@@ -770,6 +1080,24 @@ export interface components {
              * @description One bit per day, Monday first.
              */
             working_days: number;
+        };
+        Week: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            needed: number;
+        };
+        WeekStats: {
+            /** Format: int32 */
+            entries: number;
+            /** Format: int32 */
+            met: number;
+            minutes: string;
+            /**
+             * Format: int32
+             * @description Planned journey-days so far this week, and how many met their minimum.
+             */
+            planned: number;
         };
     };
     responses: never;
@@ -997,6 +1325,108 @@ export interface operations {
             };
         };
     };
+    dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_days: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDaysOff"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    clear_days: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                journey_id?: string;
+            };
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    day: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayView"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: never;
@@ -1132,6 +1562,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileContent"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    heatmap: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                journey_id?: string;
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Heatmap"];
                 };
             };
             404: {
@@ -1362,6 +1824,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Journey"];
                 };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reschedule: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reschedule"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             422: {
                 headers: {
@@ -1632,6 +2127,33 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    today: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayView"];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -12,6 +12,14 @@ export type Metric = components["schemas"]["Metric"];
 export type ProgressEntry = components["schemas"]["ProgressEntry"];
 export type JourneyInput = components["schemas"]["JourneyInput"];
 export type NewEvent = components["schemas"]["NewEvent"];
+export type TodayView = components["schemas"]["TodayView"];
+export type TodayItem = components["schemas"]["TodayItem"];
+export type DayOff = components["schemas"]["DayOff"];
+export type Dashboard = components["schemas"]["Dashboard"];
+export type Heatmap = components["schemas"]["Heatmap"];
+export type HeatCell = components["schemas"]["HeatCell"];
+export type DayView = components["schemas"]["DayView"];
+export type Streak = components["schemas"]["Streak"];
 
 export * from "./forms";
 export * from "./server-address";

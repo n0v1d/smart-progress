@@ -1,10 +1,20 @@
 import type { User } from "@momentum/shared-types";
 import { cn } from "@momentum/ui";
-import { MonitorSmartphone, Server, SlidersHorizontal, Target, UserRound } from "lucide-react";
+import {
+  LayoutDashboard,
+  MonitorSmartphone,
+  Server,
+  SlidersHorizontal,
+  Sun,
+  Target,
+  UserRound,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Navigate, NavLink, Route, Routes } from "react-router";
 import type { ServerConfig } from "../../lib/native";
 import { ServerStatus } from "../connection/ServerStatus";
+import { DashboardPage } from "../daily/DashboardPage";
+import { TodayPage } from "../daily/TodayPage";
 import { EditJourneyPage, JourneyPage, NewJourneyPage } from "../journeys/JourneyPage";
 import { JourneysPage } from "../journeys/JourneysPage";
 import { AccountPage } from "../settings/AccountPage";
@@ -23,6 +33,8 @@ interface Props {
 
 /** A section appears here only once the feature behind it works. */
 const SECTIONS = [
+  { path: "/today", label: "Today", icon: Sun },
+  { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { path: "/journeys", label: "Journeys", icon: Target },
   { path: "/preferences", label: "Preferences", icon: SlidersHorizontal },
   { path: "/account", label: "Account", icon: UserRound },
@@ -65,10 +77,12 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
         <main className="min-w-0 flex-1 overflow-y-auto p-8">
           <div className="max-w-2xl">
             <Routes>
-              <Route path="/" element={<Navigate to="/journeys" replace />} />
+              <Route path="/" element={<Navigate to="/today" replace />} />
+              <Route path="/today" element={<TodayPage />} />
+              <Route path="/dashboard" element={<DashboardPage user={user} />} />
               <Route path="/journeys" element={<JourneysPage />} />
               <Route path="/journeys/new" element={<NewJourneyPage user={user} />} />
-              <Route path="/journeys/:id" element={<JourneyPage />} />
+              <Route path="/journeys/:id" element={<JourneyPage user={user} />} />
               <Route path="/journeys/:id/edit" element={<EditJourneyPage user={user} />} />
               <Route
                 path="/preferences"

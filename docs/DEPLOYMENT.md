@@ -3,7 +3,7 @@
 Cover images are kept in the `uploads` Docker volume (`UPLOAD_DIR`, `/data/uploads` in the container).
 A backup needs that volume as well as the database.
 
-**Mostly a plan.** `docker-compose.yml`, the Dockerfile and `.env.example` exist. Through Compose the server reads `POSTGRES_PASSWORD`, `BOOTSTRAP_TOKEN`, `REGISTRATION_ENABLED`, `TRUSTED_PROXIES`, `MOMENTUM_PORT`, `LOG_FORMAT` and `RUST_LOG`. Nginx examples and backups come later. Nothing is deployed to your homelab without your explicit instruction.
+**Mostly a plan.** `docker-compose.yml`, the Dockerfile and `.env.example` exist. Through Compose the server reads `POSTGRES_PASSWORD`, `BOOTSTRAP_TOKEN`, `REGISTRATION_ENABLED`, `TRUSTED_PROXIES`, `MOMENTUM_PORT`, `LOG_FORMAT` and `RUST_LOG`. Nginx examples are in `infrastructure/nginx/` and backup scripts in `infrastructure/scripts/`. Nothing is deployed to your homelab without your explicit instruction.
 
 ## 1. Request path
 
@@ -25,7 +25,7 @@ Both use `restart: unless-stopped` and health checks. The server runs migrations
 Choose one:
 
 - **Nginx on the host:** publish `127.0.0.1:8080` and proxy to it.
-- **Nginx in Docker:** attach `server` to your existing network and proxy to `momentum-server:8080`; publish nothing.
+- **Nginx in Docker:** attach `server` to your existing network and proxy to `momentum-server-1:8080`; publish nothing.
 
 ## 3. Configuration
 
@@ -33,13 +33,10 @@ Choose one:
 | ----------------------------------- | ------------------------------------------------ |
 | `POSTGRES_PASSWORD`, `DATABASE_URL` | database credentials                             |
 | `BOOTSTRAP_TOKEN`                   | required to create the first account             |
-| `PUBLIC_URL`                        | external address                                 |
 | `BIND_ADDRESS`                      | default `0.0.0.0:8080`                           |
 | `TRUSTED_PROXIES`                   | networks whose forwarded-IP headers are believed |
 | `REGISTRATION_ENABLED`              | default `false`                                  |
-| `MAX_UPLOAD_MB`                     | default `25`                                     |
 | `UPLOAD_DIR`                        | default `/data/uploads`                          |
-| `DEFAULT_TIMEZONE`                  | default `Asia/Kolkata`                           |
 | `RUST_LOG`                          | log level                                        |
 
 `.env` is ignored by Git; `.env.example` holds placeholders only.
@@ -50,14 +47,15 @@ Generate secrets with:
 openssl rand -hex 32
 ```
 
-## 4. Nginx requirements
+## 4. Nginx
 
-The example files will cover:
+Copy one of the examples and replace `momentum.example.com` with your own name:
 
-- `proxy_http_version 1.1` with `Upgrade` and `Connection` headers for `/api/v1/ws`, and a long read timeout.
-- `client_max_body_size` matching `MAX_UPLOAD_MB`.
-- `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`, and pass-through of `CF-Connecting-IP`.
-- A `resolver` setting in the Docker variant so Nginx survives container restarts.
+- [`host.conf.example`](../infrastructure/nginx/host.conf.example): Nginx installed on the homelab.
+- [`docker.conf.example`](../infrastructure/nginx/docker.conf.example): Nginx in Docker, with the network steps at the top of the file.
+
+Set `TRUSTED_PROXIES` in `.env` to the address Nginx connects from, or everyone shares one rate limit.
+Live updates (M9) will need WebSocket headers added.
 
 ## 5. Cloudflare
 
@@ -68,10 +66,31 @@ The example files will cover:
 
 ## 6. Backups
 
-- Nightly script: `pg_dump` (custom format) plus an archive of uploads, with a checksum, keeping 7 daily and 4 weekly.
-- **Copy them off the homelab** (another disk or machine). A backup on the same disk is not a backup.
-- Restore: stop `server`, restore into an empty database with `pg_restore`, restore uploads, start, check `/health/ready`.
-- Restore is rehearsed in M11; an untested backup is not trusted.
+From the project folder on the server:
+
+```bash
+infrastructure/scripts/backup.sh
+```
+
+Each run writes `backups/momentum-<time>/` with the database dump, the uploaded images and their
+checksums, and keeps the newest backup of each of the last 7 days and 4 weeks. Give another folder as an
+argument to write elsewhere. To run it every night, add this with `crontab -e`, using your own path:
+
+```text
+15 2 * * * cd /path/to/momentum && mkdir -p backups && infrastructure/scripts/backup.sh >>backups/backup.log 2>&1
+```
+
+**Copy the folder to another disk or machine.** A backup on the same disk is not a backup. It holds
+password hashes, so keep it private. `.env` is not included; a new one with a new password works.
+
+To restore, on the same or a new server with `.env` in place:
+
+```bash
+infrastructure/scripts/restore.sh backups/momentum-<time> --yes
+```
+
+It checks the checksums, loads the dump into a new database, swaps it in, puts the images back and starts
+the server. Everything written after the backup is lost.
 
 ## Forgotten password
 

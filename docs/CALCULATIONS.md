@@ -71,13 +71,19 @@ The first matching row wins.
 | `MISSED`        | scheduled, past, below minimum | resets to 0      |
 
 - `PAUSED`, `REST`, `EXCUSED` and `NOT_SCHEDULED` never add to a streak, even if you worked. The work still counts toward totals and the heatmap.
-- Dates before the journey's start date and after completion are ignored.
+- Dates before the journey's start date are ignored.
+- A day before the journey had a daily plan is `NOT_SCHEDULED`, so adding a plan never creates missed days in the past.
+- Days while a journey is an idea or planned are ignored.
+- The day a journey is completed, archived or stopped counts if the minimum was met and is otherwise neutral. Later days are ignored.
+- Once the target is reached there is nothing left to ask, so later days are `NOT_SCHEDULED`.
+- A day moved away from is `REST`; the day moved to counts as scheduled.
+- A rest, vacation or sick day set on one journey wins over one set for every journey.
 - A day ends at midnight in your timezone. **An unfinished today never breaks a streak.**
 - Pause, rest and vacation can be set for today and the future. Editing past ones is an explicit history edit.
 
 ### Streak freezes
 
-A configurable number per calendar month (default 2, no carry-over). They are applied automatically to missed days in date order, only when there is a streak to protect. Because allocation is derived from history, recalculating gives the same answer every time.
+A configurable number per calendar month (0 to 10, default 2, no carry-over). Each journey's streak and the global streak has its own allowance. Freezes are applied automatically to missed days in date order, only when there is a streak to protect. Because allocation is derived from history, recalculating gives the same answer every time; changing the number recalculates past months too. Weekly and perfect-day streaks have none.
 
 ### Two schedule modes
 
@@ -86,7 +92,9 @@ A configurable number per calendar month (default 2, no carry-over). They are ap
 | Weekdays       | Mon–Fri, 3 videos       | scheduled days          |
 | Times per week | gym 4× a week, any days | weeks meeting the count |
 
-In times-per-week mode every day is eligible and no single day is `MISSED`: a day is `MET_FULL`, `MET_MIN`, or otherwise neutral. A week (Monday–Sunday by default) succeeds when enough days meet the minimum; the current week is pending. Vacation days lower that week's requirement proportionally, rounded down.
+In times-per-week mode every day is eligible and no single day is `MISSED`: a day is `MET_FULL`, `MET_MIN`, or otherwise neutral. A week (Monday–Sunday by default) succeeds when enough days meet the minimum; the current week is pending until it does. The requirement is `times × available days ÷ 7`, rounded down, where vacation, sick, paused and not-yet-planned days are not available. A requirement of 0 makes the week neutral.
+
+A journey's streak is counted in its current mode, from the day it last changed between the two modes.
 
 ## 6. Global and combined streaks
 
@@ -100,7 +108,12 @@ In times-per-week mode every day is eligible and no single day is `MISSED`: a da
 
 "Meaningful progress" is therefore defined as meeting at least one journey's minimum. Logging a tiny amount below every minimum does not count.
 
-Longest streaks are recomputed from history. A **comeback** is meeting a minimum after 7 or more consecutive missed scheduled days.
+Longest streaks are recomputed from history. The current week counts towards weekly consistency once 80% of the whole week's journey-days are met. A **comeback** is meeting a minimum after 7 or more consecutive missed scheduled days (shown from M7).
+
+### Today
+
+- Completion is the average over planned journeys of `min(credit ÷ target, 1)`, shown once against full targets and once against minimums.
+- **Start here** is the planned journey still below its minimum with the highest priority, then the longest streak at risk. If every minimum is met, the same order applies to journeys below their full target.
 
 ## 7. Forecasting
 
@@ -114,6 +127,8 @@ Longest streaks are recomputed from history. A **comeback** is meeting a minimum
 - **Neglected** = active, and no credit for at least 5 days that included 2 or more scheduled days.
 
 ## 8. Heatmap intensity
+
+A journey with no daily plan has level 2 on any day with work, and counts as 0.5 in the global ratio. Scheduled journeys in the ratio are the weekday-mode ones.
 
 Different units are compared as a ratio of each journey's own target: `r = min(credit / full_target, 1.5)`.
 
@@ -155,4 +170,4 @@ Any change to events, schedules, rest days or pauses recomputes the affected jou
 
 - Default `Asia/Kolkata`, configurable.
 - Changing timezone affects new events and "today" only. Past events keep their local date, so travelling cannot rewrite your history.
-- Flying west can repeat a date and flying east can skip one. A skipped date caused by a timezone change is treated as neutral.
+- Flying west can repeat a date and flying east can skip one. A skipped date caused by a timezone change should be neutral. **Not built yet:** it is treated like any other day, so set a rest day or use a freeze.

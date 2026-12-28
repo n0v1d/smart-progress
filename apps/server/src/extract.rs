@@ -45,7 +45,13 @@ fn operation(parts: &Parts, body: &[u8]) -> Result<Operation, ApiError> {
     let mut hash = Sha256::new();
     hash.update(parts.method.as_str());
     hash.update(b"\n");
-    hash.update(parts.uri.path());
+    // With the query: it says which days a removal is about.
+    hash.update(
+        parts
+            .uri
+            .path_and_query()
+            .map_or(parts.uri.path(), |target| target.as_str()),
+    );
     hash.update(b"\n");
     hash.update(body);
     Ok(Operation {

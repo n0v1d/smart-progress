@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use axum::http::StatusCode;
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Days, NaiveDate, Utc};
 use momentum_domain::{
     events::{self, Kind},
     tracking::Method,
@@ -60,6 +60,8 @@ pub struct Entry {
     pub kind: Kind,
     pub amount: Decimal,
     pub occurred_at: Option<DateTime<Utc>>,
+    /// The day the work was done, when logged late.
+    pub on: Option<NaiveDate>,
     pub note: String,
     /// The metric revision the user was looking at. Needed for `set` and `correct`.
     pub base_revision: Option<i64>,
@@ -160,8 +162,15 @@ pub async fn record(
     };
 
     let now = Utc::now();
+    let user = users::get(&mut *write.tx, user_id).await?;
+    let zone = journey_rules::timezone(&user.timezone)?;
+    let logged_late = match entry.on {
+        Some(day) => late_time(day, entry.kind, now, zone)?,
+        None => None,
+    };
     let occurred_at = entry
         .occurred_at
+        .or(logged_late)
         .or(replaced.map(|old| old.occurred_at))
         .unwrap_or(now);
     if events::too_far_ahead(occurred_at, now) {
@@ -170,10 +179,7 @@ pub async fn record(
             "That time is in the future.",
         ));
     }
-    let user = users::get(&mut *write.tx, user_id).await?;
-    let local_date = occurred_at
-        .with_timezone(&journey_rules::timezone(&user.timezone)?)
-        .date_naive();
+    let local_date = occurred_at.with_timezone(&zone).date_naive();
 
     let inserted = sqlx::query(
         "INSERT INTO progress_events (id, user_id, journey_id, metric_id, kind, amount,
@@ -231,6 +237,31 @@ pub async fn void(
     }
     let journey = journey_rules::one(&mut write.tx, user_id, event.journey_id).await?;
     write.finish(StatusCode::OK, &journey).await
+}
+
+/// The moment to file work done on an earlier day under: noon there. `None` for
+/// today, which is simply now.
+fn late_time(
+    day: NaiveDate,
+    kind: Kind,
+    now: DateTime<Utc>,
+    zone: chrono_tz::Tz,
+) -> Result<Option<DateTime<Utc>>, ApiError> {
+    let today = now.with_timezone(&zone).date_naive();
+    if day == today {
+        return Ok(None);
+    }
+    if day > today || day < today - Days::new(365) {
+        return Err(ApiError::field("on", "Choose a day in the past year."));
+    }
+    // "Total is now 40" about last week would rewrite everything since.
+    if kind != Kind::Add {
+        return Err(ApiError::field("on", "Only an amount can be added later."));
+    }
+    day.and_hms_opt(12, 0, 0)
+        .and_then(|noon| noon.and_local_timezone(zone).earliest())
+        .map(|noon| Some(noon.with_timezone(&Utc)))
+        .ok_or_else(|| ApiError::field("on", "That day does not exist here."))
 }
 
 async fn bump(write: &mut Write<'_>, metric_id: Uuid) -> Result<(), ApiError> {

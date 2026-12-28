@@ -4,7 +4,7 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use momentum_domain::events::Kind;
 use serde::Deserialize;
 use utoipa::{IntoParams, ToSchema};
@@ -33,6 +33,9 @@ pub struct NewEvent {
     pub amount: String,
     /// Now, when left out.
     pub occurred_at: Option<DateTime<Utc>>,
+    /// Instead of `occurred_at`: the day the work was done, for something
+    /// logged late. Only for `add`, up to a year back.
+    pub on: Option<NaiveDate>,
     #[serde(default)]
     pub note: String,
     /// The metric's revision. Required for `set` and `correct`.
@@ -66,6 +69,7 @@ pub async fn log(
             .ok_or_else(|| ApiError::field("kind", "Unknown kind of entry."))?,
         amount: validate::decimal("amount", &body.amount)?,
         occurred_at: body.occurred_at,
+        on: body.on,
         note: validate::text("note", &body.note, 0, 500, "That is too long.")?,
         base_revision: body.base_revision,
         replaces_id: body.replaces_id,

@@ -64,7 +64,7 @@ erDiagram
 | `journeys`          | name, description, icon, cover_file_id, accent, category_id, priority, motivation, status, start_date, deadline, next_action, completion_tier, position, completed_at |
 | `metrics`           | journey_id, method, unit_label, start_value, target_value, is_primary — **one primary per journey** (partial unique index)                                            |
 | `schedule_versions` | journey_id, effective_from, mode, weekdays (bit mask), times_per_week, full_target, min_target, weekly_target — unique `(journey_id, effective_from)`                 |
-| `journey_pauses`    | journey_id, from_date, to_date                                                                                                                                        |
+| `journey_pauses`    | journey_id, from_date, to_date, reason (`paused`/`ended`/`not_started`): every stretch a journey was not running                                                        |
 | `resources`         | journey_id, title, url, file_id                                                                                                                                       |
 | `idea_details`      | journey_id, difficulty, estimated_cost, currency, required_skills `text[]`, notes                                                                                     |
 
@@ -83,7 +83,7 @@ The brief's "current progress", "current streak", "best streak", "time invested"
 | `focus_sessions`        | journey_id, task_id, mode, state, started_at, ended_at, paused_ms, duration_s, local_date, note                                                                                                |
 | `journal_entries`       | journey_id, completed, learned, problems, solutions, body_md, next_action, confidence 1–5, minutes, occurred_at, local_date, `search tsvector`                                                 |
 | `attachments` / `files` | entry_id → file: sha256, size, mime, original_name, storage_key                                                                                                                                |
-| `day_exceptions`        | local_date, kind (`rest`/`vacation`/`sick`), journey_id (null = all)                                                                                                                           |
+| `day_exceptions`        | local_date, kind (`rest`/`vacation`/`sick`/`extra`), journey_id (null = all), moved_from                                                                                                       |
 
 `focus_sessions` has a partial unique index allowing only **one running or paused session per user**.
 
@@ -111,8 +111,11 @@ Achievement **definitions** live in code (`crates/domain`); only unlocks are sto
 **Built in M3** (`0003_journeys.sql`) differs from the tables above in these ways: links are
 `journey_links` (attachments on a link wait for M6); categories have no colour yet; `files` has no name
 or storage key, because the file on disk is named by its id; `journeys` has no `completion_tier` or
-`position` yet. There are no derived tables: numbers are worked out from `progress_events` on each read
-until M4 needs `day_statuses`.
+`position` yet.
+
+**Built in M4** (`0004_daily.sql`): `day_exceptions`, `users.freezes_per_month` and `journey_pauses.reason`.
+The derived tables above were **not** built. Day statuses and streaks are worked out from the log on each
+read, which is simpler and cannot drift; they can be added as a cache if reading ever gets slow.
 
 ## 4. Important indexes
 
@@ -128,7 +131,7 @@ until M4 needs `day_statuses`.
 2. Insert into `operations`; if `op_id` exists, return the stored response.
 3. Check ownership and, for `set`/`correct`, the base revision.
 4. Insert the event.
-5. Recompute `day_statuses`, `journey_stats`, `user_stats`.
+5. (Later, if caches are added: recompute them.)
 6. Reconcile XP and achievements.
 7. Store the response; commit.
 

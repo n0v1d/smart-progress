@@ -106,6 +106,12 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::progress::history))
         .routes(routes!(routes::files::upload))
         .routes(routes!(routes::files::download))
+        .routes(routes!(routes::daily::today))
+        .routes(routes!(routes::daily::dashboard))
+        .routes(routes!(routes::daily::heatmap))
+        .routes(routes!(routes::daily::day))
+        .routes(routes!(routes::daily::set_days, routes::daily::clear_days))
+        .routes(routes!(routes::daily::reschedule))
 }
 
 /// The OpenAPI document as formatted JSON.

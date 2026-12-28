@@ -47,6 +47,9 @@ pub struct History {
     /// `None` for voided events.
     pub after: Vec<Option<Decimal>>,
     changes: BTreeMap<NaiveDate, Decimal>,
+    start: Decimal,
+    /// The total at the end of each day that had an entry.
+    ends: BTreeMap<NaiveDate, Decimal>,
 }
 
 impl History {
@@ -57,6 +60,19 @@ impl History {
             .copied()
             .unwrap_or_default()
             .max(Decimal::ZERO)
+    }
+
+    /// The total as it stood when a day began.
+    pub fn before(&self, day: NaiveDate) -> Decimal {
+        self.ends
+            .range(..day)
+            .next_back()
+            .map_or(self.start, |(_, &value)| value)
+    }
+
+    /// The first day with an entry.
+    pub fn first_day(&self) -> Option<NaiveDate> {
+        self.ends.keys().next().copied()
     }
 }
 
@@ -69,6 +85,7 @@ pub fn fold(start: Decimal, events: &[Event]) -> History {
     let mut current = start;
     let mut after = vec![None; events.len()];
     let mut changes = BTreeMap::new();
+    let mut ends = BTreeMap::new();
     for index in order {
         let event = &events[index];
         let previous = current;
@@ -81,11 +98,14 @@ pub fn fold(start: Decimal, events: &[Event]) -> History {
             *day = day.saturating_add(current - previous);
         }
         after[index] = Some(current);
+        ends.insert(event.local_date, current);
     }
     History {
         current,
         after,
         changes,
+        start,
+        ends,
     }
 }
 

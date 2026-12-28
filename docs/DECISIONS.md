@@ -106,3 +106,15 @@ The required stack is unchanged.
 - A journey's tracking method cannot change, because old entries would lose their meaning.
 - Links open with Tauri's opener plugin, allowed for `http` and `https` only.
 - Per-journey export moved to M11 with the rest of export.
+
+## 9. Changes made while building M4
+
+- **Nothing derived is stored.** Day statuses, streaks and the heatmap are worked out from the log on each read. No cache means no recalculation jobs and no drift.
+- Days off are set and removed as a range (`POST` and `DELETE /day-exceptions`), because a vacation is one action.
+- Moving a session is a rest day plus an `extra` day that remembers where it came from. Only plans on set days can be moved; "3 times a week" already floats.
+- Planned, paused and finished stretches are stored the same way (`journey_pauses` with a reason), so one rule covers every day a journey did not count.
+- Each streak has its own monthly freeze allowance (0 to 10, default 2). Perfect-day and weekly streaks get none.
+- Work logged late is filed at noon of the chosen day.
+- Minimum Effort Mode only changes what the Today page shows. It lasts for that day, on that computer, and changes no rule.
+- The global heatmap lives on the Dashboard and each journey's on its own page, so there is no separate heatmap section.
+- Backups are two shell scripts around `pg_dump`, `pg_restore` and `docker compose cp`; no backup service.

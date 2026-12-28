@@ -24,7 +24,21 @@ const user = {
   working_days: 127,
   active_limit: 5,
   theme: "system",
+  freezes_per_month: 2,
   onboarded_at: "2026-12-28T00:00:00Z",
+};
+const emptyToday = {
+  date: "2026-12-28",
+  day_off: null,
+  start_here: null,
+  items: [],
+  completion_full: null,
+  completion_min: null,
+  planned: 0,
+  met_min: 0,
+  met_full: 0,
+  global_streak: { current: 0, best: 0, unit: "days" },
+  upcoming: [],
 };
 const signedIn = { state: "signed_in", user };
 const saved = { url: "https://momentum.example.com", instanceId: "one", allowInsecure: false };
@@ -134,6 +148,7 @@ function mockCore(
       if (path === "/api/v1/journeys" || path === "/api/v1/categories") {
         return response({ items: [] });
       }
+      if (path === "/api/v1/today") return response(emptyToday);
       return metaResponse(meta);
     }
     return null;
@@ -194,7 +209,7 @@ describe("signing in", () => {
     await ui.type(screen.getByLabelText("Password"), "a long password");
     await ui.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("heading", { name: "Journeys" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeTruthy();
     expect(calls.find((call) => call.command === "sign_in")?.args).toEqual({
       email: "a@example.com",
       password: "a long password",
@@ -229,6 +244,7 @@ describe("signing in", () => {
       if (path === "/api/v1/categories" || path === "/api/v1/journeys") {
         return response({ items: [] });
       }
+      if (path === "/api/v1/today") return response(emptyToday);
       return metaResponse({ ...meta, setup_required: true });
     });
     const ui = renderApp();

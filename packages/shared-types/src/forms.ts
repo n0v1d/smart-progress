@@ -49,6 +49,11 @@ export const preferencesSchema = z.object({
     .min(1, "Choose between 1 and 50.")
     .max(50, "Choose between 1 and 50."),
   theme: z.enum(["system", "light", "dark"]),
+  freezesPerMonth: z.coerce
+    .number()
+    .int("Choose a whole number.")
+    .min(0, "Choose between 0 and 10.")
+    .max(10, "Choose between 0 and 10."),
 });
 export type PreferencesInput = z.input<typeof preferencesSchema>;
 export type PreferencesForm = z.output<typeof preferencesSchema>;

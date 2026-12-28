@@ -7,6 +7,8 @@ export const journeysKey = ["user", "journeys"];
 export const journeyKey = (id: string) => ["user", "journey", id];
 export const historyKey = (id: string) => ["user", "history", id];
 const categoriesKey = ["user", "categories"];
+/* Everything worked out across journeys: today, dashboard, heatmap, one day. */
+export const dailyKey = ["user", "daily"];
 
 export function useJourneys() {
   return useQuery({
@@ -53,5 +55,6 @@ export function useRefresh() {
     }
     client.invalidateQueries({ queryKey: journeysKey });
     client.invalidateQueries({ queryKey: categoriesKey });
+    client.invalidateQueries({ queryKey: dailyKey });
   };
 }

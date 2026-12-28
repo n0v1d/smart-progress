@@ -20,6 +20,12 @@ export function formatAmount(value: string, metric: Unit): string {
   return `${value} ${unit}`;
 }
 
+/** How much of a day's target is done: "30 m of 1 h", "1 of 3 videos". */
+export function formatDone(done: string, target: string, metric: Unit): string {
+  const repeatsUnit = metric.method === "time" || metric.method === "percentage";
+  return `${repeatsUnit ? formatAmount(done, metric) : done} of ${formatAmount(target, metric)}`;
+}
+
 /** "27 of 100 videos", or just the total when there is no target. */
 export function formatProgress(metric: Metric): string {
   if (metric.method === "percentage") return `${metric.current}%`;
@@ -37,8 +43,32 @@ export const minutesToHours = (minutes: string) =>
   String(Math.round((Number(minutes) / 60) * 1000) / 1000);
 
 export const formatDay = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+  parseDay(date).toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+
+/** A `YYYY-MM-DD` as a local date, and back. */
+export const parseDay = (date: string) => new Date(`${date}T00:00:00`);
+export const dayString = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+export const addDays = (date: string, days: number) => {
+  const moved = parseDay(date);
+  moved.setDate(moved.getDate() + days);
+  return dayString(moved);
+};
+
+export const formatShortDay = (date: string) =>
+  parseDay(date).toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
+
+export function formatStreak({ current, unit }: { current: number; unit: string }) {
+  const word = unit === "weeks" ? "week" : "day";
+  return `${current}-${word} streak`;
+}
+
+export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
