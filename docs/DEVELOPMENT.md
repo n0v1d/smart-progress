@@ -57,8 +57,56 @@ Docker Engine with Compose v2, your existing Nginx and `cloudflared`, and disk s
 
 ## 4. Local development
 
-Commands are in the [README](../README.md#work-on-the-code). The repository pins Rust 1.100.1
+The repository pins Rust 1.100.1
 (`rust-toolchain.toml`); rustup installs it on first use.
 
 On this Mac, Docker runs through Colima. Start it with `colima start`, then either
 `docker context use colima` or add `--context colima` to `docker` commands.
+
+Install the JavaScript packages:
+
+```bash
+pnpm install
+```
+
+Start the development database:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d --wait
+```
+
+Start the server:
+
+```bash
+DATABASE_URL=postgres://momentum:momentum-dev-only@127.0.0.1:5433/momentum cargo run -p momentum-server
+```
+
+Start the app (enter `http://localhost:8080` as the server address):
+
+```bash
+pnpm dev
+```
+
+| Task | Command |
+| --- | --- |
+| Rust tests (need the dev database and `DATABASE_URL`) | `cargo test --workspace` |
+| Rust lint | `cargo clippy --workspace --all-targets -- -D warnings` |
+| UI tests | `pnpm test` |
+| Type check | `pnpm typecheck` |
+| Lint and format | `pnpm lint` / `pnpm format` |
+| Regenerate API types after changing endpoints | `pnpm generate:api` |
+| Build an installer for this computer (into `target/release/bundle/`) | `pnpm build` |
+
+`cargo test --workspace` also builds the desktop app, which needs the web files once:
+`pnpm --filter @momentum/client build`.
+
+## 5. Layout
+
+| Path | Contents |
+| --- | --- |
+| `apps/client` | React UI and the Tauri Rust core |
+| `apps/server` | API server and database migrations |
+| `crates/domain` | calculation rules shared by both |
+| `packages/` | UI components, API client, generated types |
+| `infrastructure/` | Dockerfile, Nginx examples, backup and restore scripts |
+| `docs/` | design documents; [the original brief](BRIEF.md) |
