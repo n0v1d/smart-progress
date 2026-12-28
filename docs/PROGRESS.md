@@ -42,8 +42,8 @@ Both Nginx examples pass `nginx -t`.
 **8. Limitations.**
 
 - The new screens were checked in a browser against a real server, with a stand-in for the Rust core.
-  The desktop app was built and started, but macOS blocked typing into its sign-in box, so these screens
-  have **not** been used inside the desktop app.
+  Inside the Mac desktop app only a journey's page has been seen working; Today, the Dashboard and days
+  off have **not** been tried there.
 - Nothing is deployed to the homelab. The Nginx examples have not served real traffic.
 - Days around a timezone change are not yet treated as neutral.
 - Heatmap milestone markers wait for M5; comeback achievements and XP for M7.
