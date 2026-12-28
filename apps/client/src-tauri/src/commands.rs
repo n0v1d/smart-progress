@@ -10,6 +10,7 @@ use url::Url;
 
 use crate::{
     config_store::{ConfigStore, ServerConfig},
+    desktop_settings::DesktopSettings,
     downloads,
     http::{self, Api, ApiRequest, ApiResponse, HttpError, Meta},
     offline::{Live, Offline, SyncStatus},
@@ -344,4 +345,21 @@ pub fn save_download(app: AppHandle, name: String, data: String) -> Result<Strin
     Ok(path
         .file_name()
         .map_or(name, |file| file.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+pub fn get_desktop_settings(app: AppHandle) -> DesktopSettings {
+    platform::desktop::current(&app)
+}
+
+#[tauri::command]
+pub fn set_desktop_settings(app: AppHandle, settings: DesktopSettings) -> Result<(), CommandError> {
+    platform::desktop::apply(&app, settings)
+        .map_err(|message| CommandError::new("desktop", message))
+}
+
+/// The screen the menu, a link or the shortcut asked for, if any.
+#[tauri::command]
+pub fn take_link(destination: State<'_, platform::desktop::Destination>) -> Option<String> {
+    destination.take()
 }

@@ -1,12 +1,13 @@
 import type { Journey } from "@momentum/shared-types";
 import { Button, cn } from "@momentum/ui";
-import { Plus, Target } from "lucide-react";
+import { Check, Plus, Sparkles, Target, Trophy } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../../components";
+import { Chip, Empty, Streak } from "../ui/bits";
+import { Ring } from "../ui/Ring";
 import { accentStyle, ICONS, STATUS_LABELS } from "./catalog";
-import { formatDone, formatProgress, formatStreak } from "./format";
-import { MomentumLine } from "./MomentumLine";
+import { formatDone, formatProgress } from "./format";
 import { canQuickAdd, QuickAdd } from "./QuickAdd";
 import { useJourneys } from "./queries";
 
@@ -23,24 +24,45 @@ export function JourneysPage() {
   const [group, setGroup] = useState(0);
   const all = journeys.data ?? [];
   const shown = all.filter((journey) => GROUPS[group]?.statuses.includes(journey.status));
+  const filled = GROUPS.map(({ label, statuses }, index) => ({
+    label,
+    index,
+    count: all.filter((j) => statuses.includes(j.status)).length,
+  })).filter((g) => g.count > 0 || g.index === group);
   const create = () => navigate("/journeys/new");
 
   return (
     <>
       <div className="mb-6 flex items-center justify-between gap-4">
-        <h1 className="font-semibold text-xl">Journeys</h1>
-        {all.length > 0 && (
-          <Button onClick={create}>
-            <Plus />
-            New journey
-          </Button>
+        <h1 className="font-semibold text-2xl">Journeys</h1>
+        {filled.length > 1 && (
+          <div className="mr-auto flex gap-1 rounded-full bg-sunken p-1">
+            {filled.map(({ label, index, count }) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={group === index}
+                className={cn(
+                  "cursor-default rounded-full px-3 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+                  group === index ? "bg-surface shadow-sm" : "text-muted hover:text-text",
+                )}
+                onClick={() => setGroup(index)}
+              >
+                {label} <span className="text-muted text-xs tabular-nums">{count}</span>
+              </button>
+            ))}
+          </div>
         )}
       </div>
 
       {journeys.isPending && (
-        <div aria-hidden className="flex flex-col gap-3">
-          <div className="h-16 animate-pulse rounded-card bg-sunken motion-reduce:animate-none" />
-          <div className="h-16 animate-pulse rounded-card bg-sunken motion-reduce:animate-none" />
+        <div aria-hidden className="grid grid-cols-3 gap-3">
+          {[1, 2, 3].map((n) => (
+            <div
+              key={n}
+              className="h-44 animate-pulse rounded-card bg-sunken motion-reduce:animate-none"
+            />
+          ))}
         </div>
       )}
       {journeys.isError && (
@@ -52,87 +74,91 @@ export function JourneysPage() {
         </div>
       )}
       {journeys.data && all.length === 0 && (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-muted">A journey is anything you want to finish or keep doing.</p>
+        <Empty icon={Target} title="Anything you want to finish or keep doing">
           <Button onClick={create}>
             <Plus />
             Create your first journey
           </Button>
-        </div>
+        </Empty>
       )}
 
       {all.length > 0 && (
-        <>
-          <div className="mb-4 flex flex-wrap gap-1">
-            {GROUPS.map(({ label, statuses }, index) => {
-              const count = all.filter((j) => statuses.includes(j.status)).length;
-              return (
-                <Button
-                  key={label}
-                  variant="ghost"
-                  aria-pressed={group === index}
-                  className={cn(group === index && "bg-sunken text-text")}
-                  onClick={() => setGroup(index)}
-                >
-                  {label}
-                  <span className="text-muted text-xs tabular-nums">{count}</span>
-                </Button>
-              );
-            })}
-          </div>
-          {shown.length === 0 && <p className="text-muted">Nothing here yet.</p>}
-          <ul className="flex flex-col divide-y divide-border">
-            {shown.map((journey) => (
-              <Row key={journey.id} journey={journey} />
-            ))}
-          </ul>
-        </>
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {shown.map((journey) => (
+            <Card key={journey.id} journey={journey} />
+          ))}
+          <li className="grid">
+            <button
+              type="button"
+              onClick={create}
+              className="flex min-h-44 cursor-default flex-col items-center justify-center gap-2 rounded-card border-2 border-border border-dashed text-muted transition hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary active:scale-95"
+            >
+              <Plus className="size-7" />
+              New journey
+            </button>
+          </li>
+        </ul>
       )}
     </>
   );
 }
 
-function Row({ journey }: { journey: Journey }) {
+function Card({ journey }: { journey: Journey }) {
   const Icon = ICONS[journey.icon] ?? Target;
-  const { metric, today } = journey;
+  const { metric, today, streak } = journey;
+  const percent = typeof metric.percent === "number" ? metric.percent : null;
+  const met = today.status === "met_full";
 
   return (
-    <li className="flex items-center gap-4 py-3" style={accentStyle(journey.accent)}>
+    <li
+      className="tile lift rise relative flex min-h-44 flex-col items-center gap-2 p-4 text-center"
+      style={accentStyle(journey.accent)}
+    >
+      {percent === null ? (
+        <span className="grid size-21 place-items-center rounded-full bg-sunken">
+          <Icon className="size-7 text-(--accent)" />
+        </span>
+      ) : (
+        <Ring label={`${journey.name} progress`} percent={percent} size={84} stroke={8}>
+          <span className="flex flex-col items-center">
+            <Icon className="size-5 text-(--accent)" />
+            <span className="font-semibold text-xs tabular-nums">{percent}%</span>
+          </span>
+        </Ring>
+      )}
+      {/* The whole card opens the journey. */}
       <Link
         to={`/journeys/${journey.id}`}
-        className="flex min-w-0 flex-1 cursor-default items-center gap-3 rounded-control focus-visible:outline-2 focus-visible:outline-primary"
+        className="max-w-full cursor-default truncate font-semibold after:absolute after:inset-0 after:rounded-card focus-visible:after:outline-2 focus-visible:after:outline-primary"
       >
-        <Icon className="size-4.5 shrink-0 text-(--accent)" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="truncate font-semibold">{journey.name}</span>
-            <span className="shrink-0 text-muted tabular-nums">
-              {formatProgress(metric)}
-              {typeof metric.percent === "number" &&
-                metric.method !== "percentage" &&
-                metric.method !== "milestones" &&
-                ` · ${metric.percent}%`}
-            </span>
-          </span>
-          {typeof metric.percent === "number" && (
-            <MomentumLine
-              label={`${journey.name} progress`}
-              percent={metric.percent}
-              marks={[today.min_mark, today.full_mark]}
-            />
-          )}
-          <span className="text-muted text-xs">
-            {journey.status === "active"
-              ? today.scheduled && today.full_target
-                ? `Today: ${formatDone(today.credit, today.full_target, metric)}`
-                : "Nothing planned today"
-              : STATUS_LABELS[journey.status]}
-            {journey.streak && journey.streak.current > 0 && ` · ${formatStreak(journey.streak)}`}
-            {journey.nearly_done && " · Nearly there"}
-          </span>
-        </span>
+        {journey.name}
       </Link>
-      {canQuickAdd(journey) && <QuickAdd journey={journey} />}
+      <span className="text-muted text-xs tabular-nums">{formatProgress(metric)}</span>
+      <span className="flex flex-wrap items-center justify-center gap-1.5">
+        {journey.status !== "active" && (
+          <span className="rounded-full bg-sunken px-2 py-0.5 text-xs">
+            {STATUS_LABELS[journey.status]}
+          </span>
+        )}
+        {journey.status === "active" && today.scheduled && today.full_target && (
+          <Chip
+            icon={Check}
+            value={met ? "Done" : "Today"}
+            label={`Today: ${formatDone(today.credit, today.full_target, metric)}`}
+            className={cn(met && "bg-primary text-on-primary")}
+          />
+        )}
+        {streak && streak.current > 0 && <Streak {...streak} />}
+        {journey.nearly_done && (
+          <Chip icon={Sparkles} value="Close" label="Nearly there" className="text-primary" />
+        )}
+        {journey.status === "completed" && <Trophy aria-hidden className="size-4 text-warning" />}
+      </span>
+      {canQuickAdd(journey) && (
+        <span className="absolute top-3 right-3">
+          <QuickAdd journey={journey} />
+        </span>
+      )}
     </li>
   );
 }

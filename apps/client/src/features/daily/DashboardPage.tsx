@@ -1,11 +1,26 @@
 import type { Dashboard, User } from "@momentum/shared-types";
-import { useState } from "react";
+import {
+  CalendarCheck,
+  CalendarClock,
+  Check,
+  Flame,
+  Hourglass,
+  type LucideIcon,
+  Snowflake,
+  Sparkles,
+  Star,
+  Timer,
+  Trophy,
+  Zap,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { useFocusList } from "../focus/queries";
 import { accentStyle } from "../journeys/catalog";
-import { formatDay, formatMinutes, formatProgress, plural } from "../journeys/format";
-import { MomentumLine } from "../journeys/MomentumLine";
+import { formatMinutes, formatProgress, plural } from "../journeys/format";
 import { useProgression } from "../progress/queries";
+import { Chip } from "../ui/bits";
+import { Ring } from "../ui/Ring";
 import { Heatmap } from "./Heatmap";
 import { Loading } from "./Loading";
 import { useDashboard } from "./queries";
@@ -21,100 +36,147 @@ export function DashboardPage({ user }: { user: User }) {
   const [hello] = useState(() => greeting(new Date().getHours()));
   return (
     <>
-      <h1 className="font-semibold text-xl">
+      <h1 className="mb-5 font-semibold text-2xl">
         {hello}, {user.display_name}
       </h1>
-      {dashboard.data && <p className="mb-6 text-muted">{formatDay(dashboard.data.date)}</p>}
-      {user.gamification && <LevelLine />}
       <Loading query={dashboard} />
-      {dashboard.data && <Overview data={dashboard.data} weekStart={user.week_start} />}
+      {dashboard.data && <Overview data={dashboard.data} user={user} />}
     </>
   );
 }
 
-function LevelLine() {
+function Level() {
   const { data } = useProgression();
   if (!data) return null;
+  const percent = Math.floor((data.xp_into_level * 100) / data.xp_for_level);
   return (
-    <p className="mb-6 text-muted tabular-nums">
-      <Link to="/achievements" className="text-primary underline">
-        Level {data.level}
-      </Link>{" "}
-      · {data.xp_for_level - data.xp_into_level} XP to the next
-      {data.today_xp > 0 && ` · +${data.today_xp} today`}
-    </p>
+    <Link
+      to="/insights/achievements"
+      className="tile lift flex cursor-default items-center gap-3 p-4 focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <Ring label="Progress to the next level" percent={percent}>
+        <span className="font-semibold tabular-nums">{data.level}</span>
+      </Ring>
+      <span className="flex flex-col">
+        <span className="font-semibold">Level {data.level}</span>
+        <span className="text-muted text-xs tabular-nums">
+          {data.xp_for_level - data.xp_into_level} XP to go
+        </span>
+      </span>
+      {data.today_xp > 0 && (
+        <Chip icon={Zap} value={`+${data.today_xp}`} label={`${data.today_xp} XP today`} />
+      )}
+    </Link>
   );
 }
 
-function Overview({ data, weekStart }: { data: Dashboard; weekStart: number }) {
+function Stat({
+  icon: Icon,
+  value,
+  label,
+  hint,
+}: {
+  icon: LucideIcon;
+  value: ReactNode;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <div title={hint} className="tile lift flex flex-col items-center gap-1 p-4 text-center">
+      <Icon aria-hidden className="size-5 text-primary" />
+      <dd className="font-semibold text-2xl tabular-nums">{value}</dd>
+      <dt className="text-muted text-xs">{label}</dt>
+    </div>
+  );
+}
+
+function Overview({ data, user }: { data: Dashboard; user: User }) {
   const current = data.continue_journey;
   const { week } = data;
   const streaks = [
-    { label: "Day streak", streak: data.global_streak, hint: "Days with a minimum met" },
-    { label: "Perfect days", streak: data.perfect_streak, hint: "Every target met" },
-    { label: "Consistent weeks", streak: data.weekly_streak, hint: "80% of the plan or more" },
+    { label: "Day streak", icon: Flame, streak: data.global_streak, hint: "Minimum met" },
+    { label: "Perfect days", icon: Star, streak: data.perfect_streak, hint: "Every target met" },
+    {
+      label: "Good weeks",
+      icon: CalendarCheck,
+      streak: data.weekly_streak,
+      hint: "80% of the plan or more",
+    },
   ];
 
   return (
-    <div className="flex flex-col gap-8">
-      <section aria-label="Today" className="flex flex-col gap-2">
-        <p className="tabular-nums">
-          {data.planned > 0 ? (
-            <>
-              <span className="font-semibold text-2xl">{data.completion_full ?? 0}%</span>{" "}
-              <span className="text-muted">
-                of today's plan · {data.met_min} of {data.planned} minimums met
+    <div className="rise flex flex-col gap-6">
+      <div className="grid grid-cols-2 gap-3">
+        <section aria-label="Today">
+          <Link
+            to="/today"
+            className="tile lift flex cursor-default items-center gap-3 p-4 focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <Ring label="Today" percent={data.completion_full ?? 0}>
+              <span className="font-semibold text-xs tabular-nums">
+                {data.completion_full ?? 0}%
               </span>
-            </>
-          ) : (
-            <span className="text-muted">Nothing is planned for today.</span>
-          )}
-        </p>
-        {data.planned > 0 && <MomentumLine label="Today" percent={data.completion_full ?? 0} />}
-        <Link to="/today" className="self-start text-primary underline">
-          Open today's plan
-        </Link>
-      </section>
+            </Ring>
+            <span className="flex flex-col">
+              <span className="font-semibold">Today's plan</span>
+              <span className="text-muted text-xs tabular-nums">
+                {data.planned > 0
+                  ? `${data.met_min} of ${data.planned} minimums`
+                  : "Nothing planned"}
+              </span>
+            </span>
+          </Link>
+        </section>
+        {user.gamification && <Level />}
+      </div>
 
-      <section aria-label="Streaks">
-        <dl className="grid grid-cols-3 gap-4">
-          {streaks.map(({ label, streak, hint }) => (
-            <div key={label}>
-              <dt className="text-muted text-xs">{label}</dt>
-              <dd className="font-semibold text-2xl tabular-nums">{streak.current}</dd>
-              <dd className="text-muted text-xs">
-                Best {streak.best} · {hint}
-              </dd>
-            </div>
+      <section aria-label="Streaks" className="flex flex-col items-center gap-2">
+        <dl className="grid w-full grid-cols-3 gap-3">
+          {streaks.map(({ label, icon, streak, hint }) => (
+            <Stat
+              key={label}
+              icon={icon}
+              value={streak.current}
+              label={label}
+              hint={`${hint} · best ${streak.best}`}
+            />
           ))}
         </dl>
-        <p className="mt-2 text-muted text-xs">
-          {plural(data.freezes_left, "streak freeze")} left this month.
-        </p>
+        <Chip
+          icon={Snowflake}
+          value={data.freezes_left}
+          label={`${plural(data.freezes_left, "streak freeze")} left this month`}
+        />
       </section>
 
+      <Section title="This week">
+        <dl className="grid grid-cols-3 gap-3">
+          <Stat icon={Check} value={`${week.met}/${week.planned}`} label="Sessions met" />
+          <Stat icon={Sparkles} value={week.entries} label="Entries" />
+          <Stat icon={Timer} value={formatMinutes(Number(week.minutes))} label="Time" />
+        </dl>
+      </Section>
+
       {current && (
-        <section
-          aria-label="Continue where you left off"
-          className="rounded-card border border-border bg-surface p-4"
-          style={accentStyle(current.accent)}
-        >
-          <h2 className="text-muted text-xs">Continue where you left off</h2>
+        <section aria-label="Continue where you left off" style={accentStyle(current.accent)}>
           <Link
             to={`/journeys/${current.id}`}
-            className="rounded-control font-semibold focus-visible:outline-2 focus-visible:outline-primary"
+            title={current.motivation || undefined}
+            className="tile lift flex cursor-default items-center gap-4 border-l-(--accent) border-l-4 p-4 focus-visible:outline-2 focus-visible:outline-primary"
           >
-            {current.name}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-muted text-xs">Continue</span>
+              <span className="truncate font-semibold">{current.name}</span>
+              <span className="truncate text-muted text-xs">
+                {current.next_action || current.next_task?.title}
+              </span>
+            </span>
+            <span className="shrink-0 tabular-nums">{formatProgress(current.metric)}</span>
           </Link>
-          <p className="text-muted tabular-nums">{formatProgress(current.metric)}</p>
-          {(current.next_action || current.next_task) && (
-            <p>Next: {current.next_action || current.next_task?.title}</p>
-          )}
-          {current.motivation && (
-            <p className="mt-2 select-text text-muted">Why you started: {current.motivation}</p>
-          )}
         </section>
       )}
+
+      <FocusToday />
 
       {data.next_actions.length > 0 && (
         <Section title="Next actions">
@@ -123,26 +185,10 @@ function Overview({ data, weekStart }: { data: Dashboard; weekStart: number }) {
           />
         </Section>
       )}
-
-      {data.nearly_done.length > 0 && (
-        <Section title="Nearly there">
-          <JourneyList items={data.nearly_done} />
-        </Section>
-      )}
-
-      <FocusToday />
-
-      <Section title="This week">
-        <p className="tabular-nums">
-          {week.planned > 0 && `${week.met} of ${week.planned} planned sessions met · `}
-          {week.entries === 1 ? "1 entry" : `${week.entries} entries`}
-          {Number(week.minutes) > 0 && ` · ${formatMinutes(Number(week.minutes))}`}
-        </p>
-      </Section>
-
       {data.deadlines.length > 0 && (
         <Section title="Deadlines">
           <JourneyList
+            icon={CalendarClock}
             items={data.deadlines.map((d) => ({
               ...d,
               note:
@@ -155,45 +201,59 @@ function Overview({ data, weekStart }: { data: Dashboard; weekStart: number }) {
           />
         </Section>
       )}
+      {data.nearly_done.length > 0 && (
+        <Section title="Nearly there">
+          <JourneyList icon={Sparkles} items={data.nearly_done} />
+        </Section>
+      )}
       {data.neglected.length > 0 && (
         <Section title="Waiting for you">
-          <JourneyList items={data.neglected} />
+          <JourneyList icon={Hourglass} items={data.neglected} />
         </Section>
       )}
       {data.completed.length > 0 && (
-        <Section title="Recently completed">
-          <JourneyList items={data.completed} />
+        <Section title="Completed">
+          <JourneyList icon={Trophy} items={data.completed} />
         </Section>
       )}
 
       <Section title="Activity">
-        <Heatmap weekStart={weekStart} />
+        <div className="tile p-4">
+          <Heatmap weekStart={user.week_start} />
+        </div>
       </Section>
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="mb-2 font-semibold text-[15px]">{title}</h2>
+      <h2 className="mb-2 font-semibold text-muted text-xs uppercase tracking-wide">{title}</h2>
       {children}
     </section>
   );
 }
 
-function JourneyList({ items }: { items: { id: string; name: string; note?: string }[] }) {
+function JourneyList({
+  items,
+  icon: Icon,
+}: {
+  items: { id: string; name: string; note?: string }[];
+  icon?: LucideIcon;
+}) {
   return (
-    <ul className="flex flex-col gap-1">
+    <ul className="flex flex-wrap gap-2">
       {items.map((item) => (
-        <li key={item.id} className="flex justify-between gap-3">
+        <li key={item.id}>
           <Link
             to={`/journeys/${item.id}`}
-            className="truncate rounded-control focus-visible:outline-2 focus-visible:outline-primary"
+            className="tile lift flex max-w-xs cursor-default items-center gap-2 px-3 py-2 focus-visible:outline-2 focus-visible:outline-primary"
           >
-            {item.name}
+            {Icon && <Icon aria-hidden className="size-4 shrink-0 text-primary" />}
+            <span className="truncate font-medium">{item.name}</span>
+            {item.note && <span className="truncate text-muted text-xs">{item.note}</span>}
           </Link>
-          {item.note && <span className="shrink-0 text-muted">{item.note}</span>}
         </li>
       ))}
     </ul>
@@ -207,10 +267,11 @@ function FocusToday() {
   if (!(total > 0)) return null;
   return (
     <Section title="Focus">
-      <p>
-        {formatMinutes(Math.floor((focus.data?.today_s ?? 0) / 60))} today · {formatMinutes(total)}{" "}
-        in all
-      </p>
+      <Chip
+        icon={Timer}
+        value={`${formatMinutes(Math.floor((focus.data?.today_s ?? 0) / 60))} today · ${formatMinutes(total)} in all`}
+        label="Focus time"
+      />
     </Section>
   );
 }

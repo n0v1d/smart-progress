@@ -1,25 +1,32 @@
 import type { Journey, ProgressEntry, TodayItem, TodayView } from "@momentum/shared-types";
-import { Button, Input } from "@momentum/ui";
+import { Button, cn, Input } from "@momentum/ui";
 import { useMutation } from "@tanstack/react-query";
-import { Target } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Check,
+  Leaf,
+  Moon,
+  Pencil,
+  Sprout,
+  type Sun,
+  Target,
+  Timer,
+  Undo2,
+} from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { ErrorNote } from "../../components";
 import { api, dataFrom, ensureOk } from "../../lib/api";
 import { idempotent, useOperationKey } from "../../lib/operation";
 import { accentStyle, ICONS } from "../journeys/catalog";
-import {
-  addDays,
-  formatAmount,
-  formatDone,
-  formatShortDay,
-  formatStreak,
-} from "../journeys/format";
+import { addDays, formatAmount, formatDone, formatShortDay } from "../journeys/format";
 import { LogForm } from "../journeys/LogForm";
-import { MomentumLine } from "../journeys/MomentumLine";
 import { canQuickAdd, QuickAdd } from "../journeys/QuickAdd";
 import { useRefresh } from "../journeys/queries";
 import { tasksKey, useListChange } from "../projects/queries";
+import { Chip, Empty, IconButton, Streak } from "../ui/bits";
+import { Ring } from "../ui/Ring";
 import { DaysOff, useDaysChanged } from "./DaysOff";
 import { Loading } from "./Loading";
 import { useToday } from "./queries";
@@ -36,15 +43,14 @@ export function TodayPage() {
   const today = useToday();
   return (
     <>
-      <h1 className="font-semibold text-xl">Today</h1>
-      {today.data && <p className="mb-6 text-muted">{formatShortDay(today.data.date)}</p>}
       <Loading query={today} />
-      {today.data && <Plan view={today.data} />}
+      {today.data ? <Plan view={today.data} /> : <h1 className="font-semibold text-2xl">Today</h1>}
     </>
   );
 }
 
 function Plan({ view }: { view: TodayView }) {
+  const navigate = useNavigate();
   const [minimumDay, setMinimumDay] = useState(() => localStorage.getItem(MINIMUM_KEY));
   const [logged, setLogged] = useState<Logged>();
   const minimum = minimumDay === view.date;
@@ -64,7 +70,7 @@ function Plan({ view }: { view: TodayView }) {
     (item) => item.journey.id === view.start_here && groupOf(item) !== "done",
   );
   const rest = (name: string) => inGroup(name).filter((item) => item !== start);
-  const completion = minimum ? view.completion_min : view.completion_full;
+  const completion = (minimum ? view.completion_min : view.completion_full) ?? 0;
   const met = minimum ? view.met_min : view.met_full;
   const sections = [
     { title: "Top priorities", items: rest("priority") },
@@ -72,10 +78,12 @@ function Plan({ view }: { view: TodayView }) {
     { title: "Optional", items: minimum ? [] : rest("optional") },
     { title: "Done today", items: inGroup("done") },
   ];
-  const row = (item: TodayItem) => (
-    <Row
+  const card = (item: TodayItem, lead = false) => (
+    <Card
       key={item.journey.id}
       journey={item.journey}
+      lead={lead}
+      done={groupOf(item) === "done"}
       minimum={minimum}
       date={view.date}
       onLogged={remember}
@@ -83,65 +91,88 @@ function Plan({ view }: { view: TodayView }) {
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      {view.items.length === 0 ? (
-        <p className="text-muted">
-          Nothing to do yet.{" "}
-          <Link to="/journeys" className="text-primary underline">
-            Start a journey
-          </Link>{" "}
-          and it will show up here.
-        </p>
-      ) : (
-        <section aria-label="Today's progress" className="flex flex-col gap-2">
-          {view.day_off && (
-            <p className="rounded-card border border-border bg-surface p-4">
-              Today is a {view.day_off} day. Your streaks are safe.
-            </p>
-          )}
-          {view.planned > 0 && (
-            <>
-              <p className="tabular-nums">
-                <span className="font-semibold text-2xl">{completion ?? 0}%</span>{" "}
-                <span className="text-muted">
-                  {met} of {view.planned} {minimum ? "minimums" : "targets"} met
-                  {view.global_streak.current > 0 && ` · ${formatStreak(view.global_streak)}`}
-                </span>
-              </p>
-              <MomentumLine label="Today" percent={completion ?? 0} />
-            </>
-          )}
-          <label className="flex items-center gap-1.5">
-            <input type="checkbox" checked={minimum} onChange={toggleMinimum} />
-            Minimum effort mode: just keep the streaks going
-          </label>
-        </section>
-      )}
+    <div className="flex flex-col gap-7">
+      <section aria-label="Today's progress" className="flex items-center gap-5">
+        {view.planned > 0 && (
+          <Ring label="Today" percent={completion} size={104} stroke={10}>
+            <span className="font-semibold text-2xl tabular-nums">{completion}%</span>
+          </Ring>
+        )}
+        <div className="flex flex-1 flex-col gap-2">
+          <h1 className="font-semibold text-2xl">Today</h1>
+          <p className="text-muted">{formatShortDay(view.date)}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {view.planned > 0 && (
+              <Chip
+                icon={Check}
+                value={`${met}/${view.planned}`}
+                label={`${met} of ${view.planned} ${minimum ? "minimums" : "targets"} met`}
+              />
+            )}
+            {view.global_streak.current > 0 && <Streak {...view.global_streak} />}
+            {view.day_off && (
+              <Chip icon={Moon} value={`${view.day_off} day`} label="Your streaks are safe" />
+            )}
+          </div>
+        </div>
+        {view.items.length > 0 && (
+          <Button
+            variant="secondary"
+            aria-pressed={minimum}
+            aria-label="Minimum effort mode"
+            title="Low on energy? Just keep the streaks going."
+            className={cn(
+              "self-start rounded-full",
+              minimum && "border-primary bg-primary text-on-primary hover:bg-primary/90",
+            )}
+            onClick={toggleMinimum}
+          >
+            <Leaf />
+            Minimum day
+          </Button>
+        )}
+      </section>
 
-      {logged && <Undo logged={logged} onDone={() => setLogged(undefined)} />}
+      {view.items.length === 0 && (
+        <Empty icon={Sprout} title="Nothing to do yet">
+          <Button onClick={() => navigate("/journeys/new")}>Start a journey</Button>
+        </Empty>
+      )}
 
       {start && (
         <section aria-label="Start here">
-          <h2 className="mb-1 font-semibold text-[15px]">Start here</h2>
-          <ul className="rounded-card border border-border bg-surface px-3">{row(start)}</ul>
+          <Heading icon={ArrowRight}>Start here</Heading>
+          <ul className="grid">{card(start, true)}</ul>
         </section>
       )}
       {sections.map(
         ({ title, items }) =>
           items.length > 0 && (
             <section key={title} aria-label={title}>
-              <h2 className="mb-1 font-semibold text-[15px]">{title}</h2>
-              <ul className="flex flex-col divide-y divide-border">{items.map(row)}</ul>
+              <Heading>{title}</Heading>
+              <ul className="grid grid-cols-2 items-start gap-3">
+                {items.map((item) => card(item))}
+              </ul>
             </section>
           ),
       )}
 
       <DaysOff view={view} />
+      {logged && <Undo logged={logged} onDone={() => setLogged(undefined)} />}
     </div>
   );
 }
 
-/** Takes back the entry made a moment ago, wherever its row went. */
+function Heading({ icon: Icon, children }: { icon?: typeof Sun; children: string }) {
+  return (
+    <h2 className="mb-2 flex items-center gap-1.5 font-semibold text-muted text-xs uppercase tracking-wide">
+      {Icon && <Icon className="size-3.5 text-primary" />}
+      {children}
+    </h2>
+  );
+}
+
+/** Takes back the entry made a moment ago, wherever its card went. */
 function Undo({ logged, onDone }: { logged: Logged; onDone: () => void }) {
   const refresh = useRefresh();
   const operation = useOperationKey();
@@ -165,12 +196,21 @@ function Undo({ logged, onDone }: { logged: Logged; onDone: () => void }) {
   const { journey, entry } = logged;
 
   return (
-    <div role="status" className="flex items-center gap-3 text-muted">
-      <span>
+    <div
+      role="status"
+      className="rise -translate-x-1/2 tile fixed bottom-5 left-1/2 z-40 flex items-center gap-3 rounded-full py-1.5 pr-2 pl-5 shadow-xl"
+    >
+      <span className="whitespace-nowrap">
         {entry.kind === "add" ? "Logged" : "Total set to"}{" "}
-        {formatAmount(entry.amount, journey.metric)} on {journey.name}.
+        {formatAmount(entry.amount, journey.metric)} on {journey.name}
       </span>
-      <Button variant="ghost" disabled={undo.isPending} onClick={() => undo.mutate()}>
+      <Button
+        variant="ghost"
+        className="rounded-full"
+        disabled={undo.isPending}
+        onClick={() => undo.mutate()}
+      >
+        <Undo2 />
         Undo
       </Button>
       <ErrorNote error={undo.error} />
@@ -191,91 +231,119 @@ function describeToday(journey: Journey, minimum: boolean) {
     return Number(today.credit) > 0 ? `${why} · ${formatAmount(today.credit, metric)} done` : why;
   }
   const target = minimum ? today.min_target : today.full_target;
-  const left = minimum ? today.left_min : today.left_full;
-  const amount = formatDone(today.credit, target ?? "0", metric);
-  return left && left !== "0" ? `${amount} · ${formatAmount(left, metric)} to go` : amount;
+  return formatDone(today.credit, target ?? "0", metric);
 }
 
-function Row({
+function Card({
   journey,
+  lead,
+  done,
   minimum,
   date,
   onLogged,
 }: {
   journey: Journey;
+  lead: boolean;
+  done: boolean;
   minimum: boolean;
   date: string;
   onLogged: (journey: Journey, entry: ProgressEntry) => void;
 }) {
+  const navigate = useNavigate();
   const [panel, setPanel] = useState<"log" | "skip">();
   const Icon = ICONS[journey.icon] ?? Target;
   const { metric, today, streak, week } = journey;
   const toggle = (name: "log" | "skip") => setPanel(panel === name ? undefined : name);
   const skippable = today.scheduled && today.status === "pending";
-  const facts = [
-    describeToday(journey, minimum),
-    week && `${week.done} of ${week.needed} this week`,
-    streak && streak.current > 0 && formatStreak(streak),
-  ].filter(Boolean);
+  const next = journey.next_action || journey.next_task?.title;
+  const picture = done ? (
+    <Check className="pop size-6 text-(--accent)" />
+  ) : (
+    <Icon className="size-6 text-(--accent)" />
+  );
 
   return (
-    <li className="flex flex-col gap-2 py-3" style={accentStyle(journey.accent)}>
-      <div className="flex items-center gap-3">
-        <Icon className="size-4.5 shrink-0 text-(--accent)" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Link
-            to={`/journeys/${journey.id}`}
-            className="truncate rounded-control font-semibold focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            {journey.name}
-          </Link>
-          {typeof metric.percent === "number" && (
-            <MomentumLine
-              label={`${journey.name} progress`}
-              percent={metric.percent}
-              marks={[today.min_mark, today.full_mark]}
-            />
-          )}
-          <span className="text-muted text-xs tabular-nums">{facts.join(" · ")}</span>
-          {(journey.next_action || journey.next_task) && (
-            <span className="truncate text-xs">
-              Next: {journey.next_action || journey.next_task?.title}
+    <li
+      className={cn(
+        "tile rise flex flex-col gap-3 p-4",
+        lead && "border-primary/50",
+        done && "opacity-75",
+      )}
+      style={accentStyle(journey.accent)}
+    >
+      <div className="flex items-center gap-4">
+        {typeof metric.percent === "number" ? (
+          <Ring label={`${journey.name} progress`} percent={metric.percent} size={lead ? 72 : 56}>
+            {picture}
+          </Ring>
+        ) : (
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-sunken">
+            {picture}
+          </span>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex items-center gap-2">
+            <Link
+              to={`/journeys/${journey.id}`}
+              className={cn(
+                "cursor-default truncate rounded-control font-semibold hover:text-primary focus-visible:outline-2 focus-visible:outline-primary",
+                lead && "text-lg",
+              )}
+            >
+              {journey.name}
+            </Link>
+            {streak && streak.current > 0 && <Streak {...streak} />}
+            {week && (
+              <Chip
+                icon={CalendarDays}
+                value={`${week.done}/${week.needed}`}
+                label={`${week.done} of ${week.needed} this week`}
+              />
+            )}
+          </div>
+          <span className="text-muted tabular-nums">{describeToday(journey, minimum)}</span>
+          {next && !done && (
+            <span className="flex items-center gap-1 text-xs">
+              <ArrowRight aria-label="Next:" className="size-3 shrink-0 text-(--accent)" />
+              <span className="truncate">{next}</span>
             </span>
           )}
         </div>
+      </div>
+      <div className="flex items-center justify-end gap-2 empty:hidden">
         {skippable && (
-          <Button
+          <IconButton
             variant="ghost"
+            className="mr-auto"
             aria-expanded={panel === "skip"}
-            aria-label={`Not today: ${journey.name}`}
+            label={`Not today: ${journey.name}`}
             onClick={() => toggle("skip")}
           >
-            Not today
-          </Button>
+            <Moon />
+          </IconButton>
         )}
         {journey.status === "active" && metric.kinds.length > 0 && (
-          <Button
-            variant="ghost"
+          <IconButton
             aria-expanded={panel === "log"}
-            aria-label={`Log progress on ${journey.name}`}
+            label={`Log progress on ${journey.name}`}
             onClick={() => toggle("log")}
           >
-            Log
-          </Button>
+            <Pencil />
+          </IconButton>
         )}
-        {canQuickAdd(journey) && <QuickAdd journey={journey} onLogged={onLogged} />}
         {journey.status === "active" && metric.method === "time" && (
-          <Link
-            to={`/focus?journey=${journey.id}`}
-            aria-label={`Focus on ${journey.name}`}
-            className="cursor-default rounded-control px-3 py-2 text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-primary"
+          <IconButton
+            variant="primary"
+            label={`Focus on ${journey.name}`}
+            onClick={() => navigate(`/focus?journey=${journey.id}`)}
           >
-            Focus
-          </Link>
+            <Timer />
+          </IconButton>
         )}
         {journey.status === "active" && metric.method === "tasks" && journey.next_task && (
           <TickNext journeyId={journey.id} task={journey.next_task} />
         )}
+        {canQuickAdd(journey) && <QuickAdd journey={journey} onLogged={onLogged} />}
       </div>
       {panel === "log" && <LogForm journey={journey} metric={metric} onLogged={onLogged} />}
       {panel === "skip" && <Skip journey={journey} date={date} />}
@@ -295,14 +363,14 @@ function TickNext({ journeyId, task }: { journeyId: string; task: { id: string; 
   );
   return (
     <>
-      <Button
-        variant="secondary"
-        aria-label={`Done: ${task.title}`}
+      <IconButton
+        variant="primary"
+        label={`Done: ${task.title}`}
         disabled={tick.isPending}
         onClick={() => tick.mutate(task.id)}
       >
-        Done
-      </Button>
+        <Check />
+      </IconButton>
       <ErrorNote error={tick.error} />
     </>
   );
@@ -348,7 +416,7 @@ function Skip({ journey, date }: { journey: Journey; date: string }) {
   const busy = rest.isPending || move.isPending;
 
   return (
-    <div className="flex flex-col gap-2 pl-7">
+    <div className="rise flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" disabled={busy} onClick={() => rest.mutate()}>
           Rest today

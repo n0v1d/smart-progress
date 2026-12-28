@@ -1,7 +1,9 @@
 mod commands;
 mod config_store;
+mod desktop_settings;
 mod downloads;
 mod http;
+mod links;
 mod offline;
 mod platform;
 mod reminders;
@@ -18,7 +20,7 @@ pub fn run() {
     // Must be the first plugin, so a second launch exits before doing anything else.
     let builder = platform::single_instance(builder);
 
-    let result = builder
+    let app = platform::desktop::plugins(builder)
         // Opens a journey's links in the normal browser.
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
@@ -29,6 +31,7 @@ pub fn run() {
             app.manage(session::Session::new(platform::credential_store()));
             app.manage(offline::Offline::new(app.path().app_data_dir()?));
             app.manage(timer::TimerState::default());
+            platform::desktop::setup(app)?;
             platform::tray::start(app)?;
             reminders::start(app.handle().clone());
             sync::start(app.handle().clone());
@@ -49,11 +52,17 @@ pub fn run() {
             commands::sync_status,
             commands::sync_resolve,
             commands::sync_now,
+            commands::get_desktop_settings,
+            commands::set_desktop_settings,
+            commands::take_link,
         ])
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!());
 
-    if let Err(error) = result {
-        eprintln!("Momentum could not start: {error}");
-        std::process::exit(1);
+    match app {
+        Ok(app) => app.run(platform::desktop::on_event),
+        Err(error) => {
+            eprintln!("Momentum could not start: {error}");
+            std::process::exit(1);
+        }
     }
 }

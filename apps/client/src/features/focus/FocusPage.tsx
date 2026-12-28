@@ -1,14 +1,18 @@
 import type { FocusSession } from "@momentum/shared-types";
 import { Button, cn, Input, Select } from "@momentum/ui";
+import { Check, Coffee, Pause, Pencil, Play, SlidersHorizontal, Sun, Timer } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useSearchParams } from "react-router";
 import { ConfirmButton, ErrorNote } from "../../components";
 import { api, dataFrom, ensureOk } from "../../lib/api";
 import { idempotent } from "../../lib/operation";
 import { Loading } from "../daily/Loading";
+import { accentStyle } from "../journeys/catalog";
 import { formatDay, formatMinutes } from "../journeys/format";
 import { useJourneys } from "../journeys/queries";
 import { useTasks } from "../projects/queries";
+import { Chip, IconButton } from "../ui/bits";
+import { Ring } from "../ui/Ring";
 import {
   elapsedNow,
   formatClock,
@@ -34,7 +38,7 @@ export function FocusPage() {
 
   return (
     <>
-      <h1 className="mb-6 font-semibold text-xl">Focus</h1>
+      <h1 className="sr-only">Focus</h1>
       <Loading query={current} />
       {current.data && (
         <div className="flex flex-col gap-8">
@@ -45,8 +49,9 @@ export function FocusPage() {
           ) : (
             <>
               {pause.offer && (
-                <div className="flex items-center gap-3 rounded-card border border-border bg-surface p-4">
-                  <p className="flex-1">That pomodoro is done. Take a break?</p>
+                <div className="tile rise flex items-center gap-3 p-4">
+                  <Coffee className="size-5 text-primary" />
+                  <p className="flex-1 font-medium">Pomodoro done</p>
                   <Button onClick={() => startBreak(pause.offer ?? 5)}>
                     Start {pause.offer} minute break
                   </Button>
@@ -66,21 +71,30 @@ export function FocusPage() {
   );
 }
 
-function Big({ children }: { children: string }) {
+function Big({ percent, children }: { percent: number; children: string }) {
   return (
-    <p role="timer" className="font-semibold text-6xl tabular-nums">
-      {children}
-    </p>
+    <Ring label="Time on the timer" percent={percent} size={264} stroke={14}>
+      <p role="timer" className="font-semibold text-6xl tabular-nums">
+        {children}
+      </p>
+    </Ring>
   );
 }
 
+const share = (part: number, whole: number) => Math.min(100, Math.floor((part * 100) / whole));
+
 function Break({ endsAt }: { endsAt: number }) {
   const now = useNow(true);
+  const [length] = useState(() => Math.max(1, Math.round((endsAt - Date.now()) / 1000)));
+  const left = Math.round((endsAt - now) / 1000);
   return (
-    <section aria-label="Break" className="flex flex-col items-start gap-3">
-      <p className="text-muted">Break</p>
-      <Big>{formatClock(Math.round((endsAt - now) / 1000))}</Big>
-      <Button variant="secondary" onClick={endBreak}>
+    <section aria-label="Break" className="rise flex flex-col items-center gap-4">
+      <p className="flex items-center gap-1.5 text-muted">
+        <Coffee className="size-4" />
+        Break
+      </p>
+      <Big percent={share(length - left, length)}>{formatClock(left)}</Big>
+      <Button variant="secondary" className="rounded-full" onClick={endBreak}>
         End break
       </Button>
     </section>
@@ -119,42 +133,52 @@ function Running({ session, fetchedAt }: { session: FocusSession; fetchedAt: num
   );
 
   return (
-    <section aria-label="Current session" className="flex flex-col items-start gap-3">
+    <section aria-label="Current session" className="rise flex flex-col items-center gap-4">
       <p className="text-muted">
         {[session.journey_name ?? "No journey", session.task_title, paused && "Paused"]
           .filter(Boolean)
           .join(" · ")}
       </p>
-      <Big>{formatClock(session.planned_s ? session.planned_s - elapsed : elapsed)}</Big>
+      <Big percent={session.planned_s ? share(elapsed, session.planned_s) : 100}>
+        {formatClock(session.planned_s ? session.planned_s - elapsed : elapsed)}
+      </Big>
       <Input
         aria-label="Session note"
         placeholder="What are you working on?"
+        className="max-w-sm rounded-full text-center"
         maxLength={2000}
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
-      <div className="flex gap-2">
-        <Button disabled={stop.isPending} onClick={() => stop.mutate(note)}>
-          Finish
-        </Button>
-        <Button
-          variant="secondary"
+      <div className="flex items-center gap-3">
+        <IconButton
+          label={paused ? "Resume" : "Pause"}
+          className="size-14"
           disabled={toggle.isPending}
           onClick={() => toggle.mutate(paused ? "resume" : "pause")}
         >
-          {paused ? "Resume" : "Pause"}
-        </Button>
-        <ConfirmButton
-          variant="ghost"
-          label="Discard"
-          title="Discard this session?"
-          detail="Its time is not recorded anywhere."
-          confirmLabel="Discard session"
-          busy={discard.isPending}
-          error={discard.error}
-          onConfirm={() => discard.mutate(session.id)}
-        />
+          {paused ? <Play /> : <Pause />}
+        </IconButton>
+        <IconButton
+          variant="primary"
+          label="Finish"
+          className="size-16"
+          disabled={stop.isPending}
+          onClick={() => stop.mutate(note)}
+        >
+          <Check />
+        </IconButton>
       </div>
+      <ConfirmButton
+        variant="ghost"
+        label="Discard"
+        title="Discard this session?"
+        detail="Its time is not recorded anywhere."
+        confirmLabel="Discard session"
+        busy={discard.isPending}
+        error={discard.error}
+        onConfirm={() => discard.mutate(session.id)}
+      />
       <ErrorNote error={stop.error ?? toggle.error} />
     </section>
   );
@@ -195,28 +219,36 @@ function Start() {
     });
   }
 
+  const active = (journeys.data ?? []).filter(
+    (journey) => journey.status === "active" || journey.id === journeyId,
+  );
+  const pick = (next: string) => {
+    setJourneyId(next);
+    setTaskId("");
+  };
+  const length = mode === "pomodoro" ? saved.focus : Number(minutes) || 0;
+
   return (
-    <form className="flex flex-col items-start gap-3" onSubmit={submit}>
-      <fieldset className="flex gap-1">
+    <form className="rise flex flex-col items-center gap-5" onSubmit={submit}>
+      <fieldset className="flex gap-1 rounded-full bg-sunken p-1">
         <legend className="sr-only">Kind of timer</legend>
         {MODES.map((option) => (
-          <Button
+          <button
             key={option.id}
-            variant={mode === option.id ? "secondary" : "ghost"}
+            type="button"
             aria-pressed={mode === option.id}
-            className={cn(mode === option.id && "font-semibold")}
+            className={cn(
+              "cursor-default rounded-full px-4 py-1.5 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+              mode === option.id ? "bg-surface shadow-sm" : "text-muted hover:text-text",
+            )}
             onClick={() => setMode(option.id)}
           >
             {option.label}
-          </Button>
+          </button>
         ))}
       </fieldset>
-      <Big>
-        {formatClock(
-          mode === "stopwatch"
-            ? 0
-            : 60 * (mode === "pomodoro" ? saved.focus : Number(minutes) || 0),
-        )}
+      <Big percent={mode === "stopwatch" ? 0 : 100}>
+        {formatClock(mode === "stopwatch" ? 0 : 60 * length)}
       </Big>
       {mode === "countdown" && (
         <label htmlFor={`${id}-minutes`} className="flex items-center gap-2">
@@ -232,27 +264,36 @@ function Start() {
           />
         </label>
       )}
-      <Select
-        aria-label="Journey"
-        value={journeyId}
-        onChange={(event) => {
-          setJourneyId(event.target.value);
-          setTaskId("");
-        }}
-      >
-        <option value="">No journey</option>
-        {(journeys.data ?? [])
-          .filter((journey) => journey.status === "active" || journey.id === journeyId)
-          .map((journey) => (
-            <option key={journey.id} value={journey.id}>
-              {journey.name}
-            </option>
-          ))}
-      </Select>
+      <fieldset className="flex max-w-xl flex-wrap justify-center gap-2">
+        <legend className="sr-only">Journey</legend>
+        {[{ id: "", name: "No journey", accent: "" }, ...active].map((journey) => (
+          <label
+            key={journey.id}
+            style={journey.accent ? accentStyle(journey.accent) : undefined}
+            className="flex cursor-default items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 transition hover:-translate-y-0.5 has-checked:border-(--accent,var(--primary)) has-checked:bg-sunken has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-primary"
+          >
+            <input
+              type="radio"
+              name={`${id}-journey`}
+              className="sr-only"
+              checked={journeyId === journey.id}
+              onChange={() => pick(journey.id)}
+            />
+            <span aria-hidden className="size-2 rounded-full bg-(--accent,var(--muted))" />
+            {journey.name}
+          </label>
+        ))}
+      </fieldset>
       {journeyId && <TaskPicker journeyId={journeyId} value={taskId} onChange={setTaskId} />}
       <ErrorNote error={start.error} />
-      <Button type="submit" disabled={start.isPending}>
-        Start focusing
+      <Button
+        type="submit"
+        aria-label="Start focusing"
+        title="Start focusing"
+        className="size-16 rounded-full p-0 shadow-lg [&_svg]:size-7"
+        disabled={start.isPending}
+      >
+        <Play />
       </Button>
     </form>
   );
@@ -271,7 +312,12 @@ function TaskPicker({
   const open = (tasks.data?.items ?? []).filter((task) => !task.done);
   if (open.length === 0) return null;
   return (
-    <Select aria-label="Task" value={value} onChange={(event) => onChange(event.target.value)}>
+    <Select
+      aria-label="Task"
+      className="max-w-sm"
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
       <option value="">No particular task</option>
       {open.map((task) => (
         <option key={task.id} value={task.id}>
@@ -292,8 +338,11 @@ function Lengths() {
     { key: "every", label: "Long break every", max: 12 },
   ] as const;
   return (
-    <details>
-      <summary className="cursor-default text-muted">Timer lengths</summary>
+    <details className="self-center">
+      <summary className="flex cursor-default list-none items-center gap-1.5 text-muted hover:text-text">
+        <SlidersHorizontal className="size-4" />
+        Timer lengths
+      </summary>
       <div className="mt-2 flex flex-wrap gap-3">
         {fields.map(({ key, label, max }) => (
           <label key={key} htmlFor={`${id}-${key}`} className="flex flex-col gap-1">
@@ -319,22 +368,30 @@ function Lengths() {
 
 function Sessions() {
   const list = useFocusList();
+  if (!list.data) return <Loading query={list} />;
+  if (list.data.items.length === 0) return null;
   return (
     <section aria-label="Sessions" className="flex flex-col gap-2">
-      <h2 className="font-semibold">Sessions</h2>
-      <Loading query={list} />
-      {list.data && (
-        <>
-          <p className="text-muted">
-            {duration(list.data.today_s)} today · {duration(list.data.total_s)} in all
-          </p>
-          <ul className="flex flex-col divide-y divide-border">
-            {list.data.items.map((session) => (
-              <SessionRow key={session.id} session={session} />
-            ))}
-          </ul>
-        </>
-      )}
+      <div className="flex items-center gap-2">
+        <h2 className="mr-auto font-semibold text-muted text-xs uppercase tracking-wide">
+          Sessions
+        </h2>
+        <Chip
+          icon={Sun}
+          value={duration(list.data.today_s)}
+          label={`${duration(list.data.today_s)} today`}
+        />
+        <Chip
+          icon={Timer}
+          value={duration(list.data.total_s)}
+          label={`${duration(list.data.total_s)} in all`}
+        />
+      </div>
+      <ul className="tile divide-y divide-border px-4">
+        {list.data.items.map((session) => (
+          <SessionRow key={session.id} session={session} />
+        ))}
+      </ul>
     </section>
   );
 }
@@ -353,15 +410,15 @@ function SessionRow({ session }: { session: FocusSession }) {
           <p className="truncate">{session.journey_name ?? "No journey"}</p>
           <p className="select-text truncate text-muted text-xs">{facts.join(" · ")}</p>
         </div>
-        <span className="tabular-nums">{duration(session.elapsed_s)}</span>
-        <Button
+        <span className="font-semibold tabular-nums">{duration(session.elapsed_s)}</span>
+        <IconButton
           variant="ghost"
           aria-expanded={editing}
-          aria-label={`Correct the session of ${duration(session.elapsed_s)}`}
+          label={`Correct the session of ${duration(session.elapsed_s)}`}
           onClick={() => setEditing(!editing)}
         >
-          Correct
-        </Button>
+          <Pencil />
+        </IconButton>
       </div>
       {editing && <Correct session={session} onDone={() => setEditing(false)} />}
     </li>

@@ -13,6 +13,88 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Room at the top for the window buttons, which macOS draws over the page. */
+:root {
+  --titlebar: 16px;
+}
+
+:root[data-platform="mac"] {
+  --titlebar: 36px;
+}
+
+/* A raised card. */
+@utility tile {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+/* A card that can be opened: it lifts under the pointer. */
+@utility lift {
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.1);
+  }
+}
+
+/* A checkbox drawn as an on/off switch. */
+@utility switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 150ms;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    transition: transform 150ms ease-out;
+  }
+  &:checked {
+    background: var(--primary);
+  }
+  &:checked::after {
+    transform: translateX(16px);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes pop {
+  40% {
+    transform: scale(1.12);
+  }
+}
+
+.rise {
+  animation: rise 240ms ease-out both;
+}
+
+.pop {
+  animation: pop 500ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

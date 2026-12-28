@@ -9,7 +9,6 @@ import { useJournalChange } from "./queries";
 
 const PROMPTS = [
   { key: "completed", label: "What I completed" },
-  { key: "learned", label: "What I learned" },
   { key: "problems", label: "Problems I hit" },
   { key: "solutions", label: "How I solved them" },
 ] as const;
@@ -54,6 +53,7 @@ export function EntryForm({
 
   const written = [
     ...PROMPTS.map((prompt) => fields[prompt.key]),
+    fields.learned,
     fields.body,
     fields.next_action,
   ].some((text) => text.trim());
@@ -74,7 +74,7 @@ export function EntryForm({
   return (
     <form
       aria-label={entry ? "Edit entry" : "New entry"}
-      className="flex w-full flex-col gap-3 rounded-card border border-border p-4"
+      className="tile rise flex w-full flex-col gap-3 p-4"
       onSubmit={submit}
     >
       <Select
@@ -89,24 +89,13 @@ export function EntryForm({
           </option>
         ))}
       </Select>
-      {PROMPTS.map(({ key, label }) => (
-        <Area
-          key={key}
-          id={`${id}-${key}`}
-          label={label}
-          rows={2}
-          maxLength={4000}
-          value={fields[key]}
-          onChange={(value) => set({ [key]: value })}
-        />
-      ))}
       <Area
-        id={`${id}-body`}
-        label="Notes (Markdown: links, lists, ``` for code)"
-        rows={4}
-        maxLength={20000}
-        value={fields.body}
-        onChange={(value) => set({ body: value })}
+        id={`${id}-learned`}
+        label="What I learned"
+        rows={3}
+        maxLength={4000}
+        value={fields.learned}
+        onChange={(value) => set({ learned: value })}
       />
       <label htmlFor={`${id}-next`} className="flex flex-col gap-1 font-semibold">
         Next action
@@ -118,29 +107,54 @@ export function EntryForm({
           onChange={(event) => set({ next_action: event.target.value })}
         />
       </label>
-      <div className="flex gap-3">
-        <Select
-          aria-label="Confidence"
-          value={fields.confidence}
-          onChange={(event) => set({ confidence: event.target.value })}
-        >
-          <option value="">How confident?</option>
-          {CONFIDENCE.map((label, index) => (
-            <option key={label} value={index + 1}>
-              {index + 1} · {label}
-            </option>
+      <details open={entry !== undefined}>
+        <summary className="cursor-default text-muted hover:text-text">More detail</summary>
+        <div className="mt-3 flex flex-col gap-3">
+          {PROMPTS.map(({ key, label }) => (
+            <Area
+              key={key}
+              id={`${id}-${key}`}
+              label={label}
+              rows={2}
+              maxLength={4000}
+              value={fields[key]}
+              onChange={(value) => set({ [key]: value })}
+            />
           ))}
-        </Select>
-        <Input
-          type="number"
-          aria-label="Time spent in minutes"
-          placeholder="Minutes spent"
-          min={1}
-          max={1440}
-          value={fields.minutes}
-          onChange={(event) => set({ minutes: event.target.value })}
-        />
-      </div>
+          <Area
+            id={`${id}-body`}
+            label="Notes"
+            placeholder="Markdown: links, lists, ``` for code"
+            rows={4}
+            maxLength={20000}
+            value={fields.body}
+            onChange={(value) => set({ body: value })}
+          />
+          <div className="flex gap-3">
+            <Select
+              aria-label="Confidence"
+              value={fields.confidence}
+              onChange={(event) => set({ confidence: event.target.value })}
+            >
+              <option value="">How confident?</option>
+              {CONFIDENCE.map((label, index) => (
+                <option key={label} value={index + 1}>
+                  {index + 1} · {label}
+                </option>
+              ))}
+            </Select>
+            <Input
+              type="number"
+              aria-label="Time spent in minutes"
+              placeholder="Minutes spent"
+              min={1}
+              max={1440}
+              value={fields.minutes}
+              onChange={(event) => set({ minutes: event.target.value })}
+            />
+          </div>
+        </div>
+      </details>
       <ErrorNote error={save.error} />
       <div className="flex gap-2">
         <Button type="submit" disabled={save.isPending || !written}>
@@ -164,6 +178,7 @@ function Area({
   label: string;
   rows: number;
   maxLength: number;
+  placeholder?: string;
   value: string;
   onChange: (value: string) => void;
 }) {

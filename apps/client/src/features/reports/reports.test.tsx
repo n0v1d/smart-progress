@@ -112,6 +112,9 @@ async function open(section: string) {
     </QueryClientProvider>,
   );
   const actor = userEvent.setup();
+  if (section === "Analytics") {
+    await actor.click(await screen.findByRole("link", { name: "Insights" }));
+  }
   await actor.click(await screen.findByRole("link", { name: new RegExp(`^${section}`) }));
   return { actor, writes, reads };
 }

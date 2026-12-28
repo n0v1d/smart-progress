@@ -31,7 +31,7 @@ export function LeftOff({ journey }: { journey: Journey }) {
             <EntryText entry={last} />
           </>
         ) : (
-          <p className="text-muted">Nothing written about this journey yet.</p>
+          <p className="text-muted">No notes yet.</p>
         )}
         {total > 0 && <p className="text-muted">{formatMinutes(total)} of focus so far.</p>}
         <div className="flex flex-wrap gap-2">

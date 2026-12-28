@@ -95,12 +95,15 @@ export function TimerSync() {
   return (
     <Link
       to="/focus"
-      className="mt-auto flex cursor-default items-center justify-between rounded-control bg-surface px-2 py-2 focus-visible:outline-2 focus-visible:outline-primary"
+      className="pop mt-1 flex w-14 cursor-default flex-col items-center rounded-control bg-surface py-1.5 shadow-sm focus-visible:outline-2 focus-visible:outline-primary"
     >
-      <span className="text-muted">
+      <span className="sr-only">
         {session ? (session.state === "paused" ? "Paused" : "Focusing") : "Break"}
       </span>
-      <span className="font-semibold tabular-nums">{time}</span>
+      <span
+        className={`size-1.5 rounded-full ${session?.state === "running" ? "animate-pulse bg-primary" : "bg-muted"}`}
+      />
+      <span className="font-semibold text-xs tabular-nums">{time}</span>
     </Link>
   );
 }

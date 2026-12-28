@@ -19,19 +19,28 @@ export function Celebration() {
   return (
     <section
       aria-label="Just earned"
-      className="mb-6 flex items-start gap-3 rounded-card border border-primary p-4"
+      className="tile rise mb-6 flex items-center gap-3 border-primary p-3"
     >
-      <Award aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
-      <ul className="min-w-0 flex-1">
+      <Award aria-hidden className="pop size-6 shrink-0 text-primary" />
+      <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">
         {data.news.slice(0, 5).map((item) => (
-          <li key={`${item.title} ${item.detail}`}>
-            <span className="font-semibold">{item.title}</span>{" "}
-            <span className="text-muted">{item.detail}</span>
+          <li
+            key={`${item.title} ${item.detail}`}
+            title={item.detail}
+            className="rounded-full bg-sunken px-3 py-1 font-medium text-xs"
+          >
+            {item.title}
           </li>
         ))}
-        {data.news.length > 5 && <li className="text-muted">and {data.news.length - 5} more</li>}
+        {data.news.length > 5 && (
+          <li className="px-1 py-1 text-muted text-xs">+{data.news.length - 5}</li>
+        )}
       </ul>
-      <Button variant="secondary" disabled={dismiss.isPending} onClick={() => dismiss.mutate()}>
+      <Button
+        className="rounded-full"
+        disabled={dismiss.isPending}
+        onClick={() => dismiss.mutate()}
+      >
         Nice
       </Button>
     </section>

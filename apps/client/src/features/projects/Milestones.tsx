@@ -17,9 +17,7 @@ export function Milestones({ journey }: { journey: Journey }) {
       <Loading query={milestones} />
       {milestones.data && (
         <div className="flex flex-col gap-3">
-          {milestones.data.items.length === 0 && (
-            <p className="text-muted">Big stages of the work, each with its share of the whole.</p>
-          )}
+          {milestones.data.items.length === 0 && <p className="text-muted">No milestones yet.</p>}
           {milestones.data.overall && (
             <p className="text-muted tabular-nums">{milestones.data.overall}% across milestones</p>
           )}

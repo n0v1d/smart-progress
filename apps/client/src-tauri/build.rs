@@ -16,6 +16,9 @@ fn main() {
         "sync_status",
         "sync_resolve",
         "sync_now",
+        "get_desktop_settings",
+        "set_desktop_settings",
+        "take_link",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

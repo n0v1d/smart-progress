@@ -1,22 +1,18 @@
 import type { User } from "@momentum/shared-types";
 import { cn } from "@momentum/ui";
 import {
-  Award,
   BookOpen,
   ChartColumn,
-  History,
   Inbox,
-  LayoutDashboard,
   Lightbulb,
-  MonitorSmartphone,
-  Server,
-  SlidersHorizontal,
+  type LucideIcon,
+  Search,
+  Settings,
   Sun,
   Target,
   Timer,
-  UserRound,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { MemoryRouter, Navigate, NavLink, Route, Routes } from "react-router";
 import type { ServerConfig } from "../../lib/native";
 import { ServerStatus } from "../connection/ServerStatus";
@@ -37,8 +33,11 @@ import { ReportsPage } from "../reports/ReportsPage";
 import { AccountPage } from "../settings/AccountPage";
 import { DevicesPage } from "../settings/DevicesPage";
 import { PreferencesEditor } from "../settings/PreferencesEditor";
+import { ThisComputer } from "../settings/ThisComputer";
 import { SyncBadge } from "../sync/SyncBadge";
 import { TimelinePage } from "../timeline/TimelinePage";
+import { CommandPalette, Shortcuts } from "./CommandPalette";
+import { Sections } from "./Sections";
 
 interface Props {
   user: User;
@@ -51,54 +50,105 @@ interface Props {
 /** A section appears here only once the feature behind it works. */
 const SECTIONS = [
   { path: "/today", label: "Today", icon: Sun },
-  { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { path: "/inbox", label: "Inbox", icon: Inbox },
   { path: "/journeys", label: "Journeys", icon: Target },
   { path: "/focus", label: "Focus", icon: Timer },
   { path: "/journal", label: "Journal", icon: BookOpen },
-  { path: "/timeline", label: "Timeline", icon: History },
-  { path: "/analytics", label: "Analytics", icon: ChartColumn },
+  { path: "/insights", label: "Insights", icon: ChartColumn },
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
-  { path: "/achievements", label: "Achievements", icon: Award },
-  { path: "/preferences", label: "Preferences", icon: SlidersHorizontal },
-  { path: "/account", label: "Account", icon: UserRound },
-  { path: "/devices", label: "Devices", icon: MonitorSmartphone },
-  { path: "/server", label: "Server", icon: Server },
 ];
 
+const PATHS = SECTIONS.map((section) => section.path);
+
+const RAIL =
+  "group relative grid size-11 cursor-default place-items-center rounded-control transition focus-visible:outline-2 focus-visible:outline-primary active:scale-95";
+
+/* The name shows beside the icon under the pointer, and is what is read aloud. */
+function Tip({ children }: { children: ReactNode }) {
+  return (
+    <span className="pointer-events-none absolute left-full z-30 ml-3 whitespace-nowrap rounded-control bg-text px-2 py-1 font-medium text-bg text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+      {children}
+    </span>
+  );
+}
+
+function Item({
+  path,
+  label,
+  icon: Icon,
+  children,
+}: {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  children?: ReactNode;
+}) {
+  return (
+    <NavLink
+      to={path}
+      className={({ isActive }) =>
+        cn(
+          RAIL,
+          isActive ? "bg-primary text-on-primary" : "text-muted hover:bg-surface hover:text-text",
+        )
+      }
+    >
+      <Icon className="size-5" />
+      <Tip>{label}</Tip>
+      {children}
+    </NavLink>
+  );
+}
+
 export function AppShell({ user, config, onUser, onSignedOut, onDisconnected }: Props) {
+  const [searching, setSearching] = useState(false);
+  const toggleSearch = useCallback(() => setSearching((open) => !open), []);
+  const insights = [
+    { path: "/insights", label: "Overview" },
+    { path: "/insights/analytics", label: "Analytics" },
+    { path: "/insights/timeline", label: "Timeline" },
+    ...(user.gamification ? [{ path: "/insights/achievements", label: "Achievements" }] : []),
+  ];
+  const settings = [
+    { path: "/settings", label: "Preferences" },
+    { path: "/settings/computer", label: "This computer" },
+    { path: "/settings/account", label: "Account" },
+    { path: "/settings/devices", label: "Devices" },
+    { path: "/settings/server", label: "Server" },
+  ];
+
   return (
     <MemoryRouter>
+      <Shortcuts paths={PATHS} onSearch={toggleSearch} />
       <div className="flex h-screen">
+        {/* The space at the top holds the window buttons on macOS. */}
         <nav
           aria-label="Main"
-          className="flex w-55 shrink-0 flex-col gap-1 border-border border-r bg-sunken p-3"
+          data-tauri-drag-region
+          className="flex w-19 shrink-0 flex-col items-center gap-1 border-border border-r bg-sunken px-3 pt-(--titlebar) pb-3"
         >
-          <p className="truncate px-2 pb-3 font-semibold">{user.display_name}</p>
-          {SECTIONS.filter((s) => user.gamification || s.path !== "/achievements").map(
-            ({ path, label, icon: Icon }) => (
-              <NavLink
-                key={path}
-                to={path}
-                className={({ isActive }) =>
-                  cn(
-                    "flex h-9 cursor-default items-center gap-2 rounded-control px-2 text-muted focus-visible:outline-2 focus-visible:outline-primary",
-                    isActive ? "bg-surface font-semibold text-text" : "hover:text-text",
-                  )
-                }
-              >
-                <Icon className="size-4" />
-                {label}
-                {path === "/inbox" && <Unread />}
-              </NavLink>
-            ),
-          )}
+          {SECTIONS.map((section) => (
+            <Item key={section.path} {...section} />
+          ))}
           <TimerSync />
-          <SyncBadge />
+          <div className="mt-auto flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSearching(true)}
+              className={cn(RAIL, "text-muted hover:bg-surface hover:text-text")}
+            >
+              <Search className="size-5" />
+              <Tip>Search (⌘K)</Tip>
+            </button>
+            <Item path="/inbox" label="Inbox" icon={Inbox}>
+              <Unread />
+            </Item>
+            <Item path="/settings" label="Settings" icon={Settings} />
+            <SyncBadge />
+          </div>
         </nav>
 
-        <main className="min-w-0 flex-1 overflow-y-auto p-8">
-          <div className="max-w-2xl">
+        <main className="min-w-0 flex-1 overflow-y-auto px-8 pt-(--titlebar) pb-10">
+          <div className="mx-auto max-w-4xl">
             <Routes>
               <Route path="/" element={<Navigate to="/today" replace />} />
               <Route
@@ -110,56 +160,69 @@ export function AppShell({ user, config, onUser, onSignedOut, onDisconnected }: 
                   </>
                 }
               />
-              <Route path="/dashboard" element={<DashboardPage user={user} />} />
               <Route path="/journeys" element={<JourneysPage />} />
               <Route path="/focus" element={<FocusPage />} />
               <Route path="/journal" element={<JournalPage />} />
-              <Route path="/timeline" element={<TimelinePage />} />
               <Route path="/ideas" element={<IdeasPage />} />
               <Route path="/inbox" element={<InboxPage />} />
-              <Route path="/analytics" element={<ReportsPage />} />
-              <Route path="/achievements" element={<AchievementsPage />} />
+              <Route path="/insights" element={<Sections label="Insights" items={insights} />}>
+                <Route index element={<DashboardPage user={user} />} />
+                <Route path="analytics" element={<ReportsPage />} />
+                <Route path="timeline" element={<TimelinePage />} />
+                <Route path="achievements" element={<AchievementsPage />} />
+              </Route>
               <Route path="/ideas/:id/start" element={<StartIdeaPage user={user} />} />
               <Route path="/journeys/new" element={<NewJourneyPage user={user} />} />
               <Route path="/journeys/:id" element={<JourneyPage user={user} />} />
               <Route path="/journeys/:id/edit" element={<EditJourneyPage user={user} />} />
-              <Route
-                path="/preferences"
-                element={
-                  <Page title="Preferences">
-                    <PreferencesEditor user={user} submitLabel="Save" onSaved={onUser} />
-                    <ReminderSettings />
-                  </Page>
-                }
-              />
-              <Route
-                path="/account"
-                element={
-                  <Page title="Account">
-                    <AccountPage user={user} onSaved={onUser} onSignedOut={onSignedOut} />
-                  </Page>
-                }
-              />
-              <Route
-                path="/devices"
-                element={
-                  <Page title="Devices">
-                    <DevicesPage onSignedOut={onSignedOut} />
-                  </Page>
-                }
-              />
-              <Route
-                path="/server"
-                element={
-                  <Page title="Server">
-                    <ServerStatus config={config} onDisconnected={onDisconnected} />
-                  </Page>
-                }
-              />
+              <Route path="/settings" element={<Sections label="Settings" items={settings} />}>
+                <Route
+                  index
+                  element={
+                    <Page title="Preferences">
+                      <PreferencesEditor user={user} submitLabel="Save" onSaved={onUser} />
+                      <ReminderSettings />
+                    </Page>
+                  }
+                />
+                <Route
+                  path="computer"
+                  element={
+                    <Page title="This computer">
+                      <ThisComputer />
+                    </Page>
+                  }
+                />
+                <Route
+                  path="account"
+                  element={
+                    <Page title="Account">
+                      <AccountPage user={user} onSaved={onUser} onSignedOut={onSignedOut} />
+                    </Page>
+                  }
+                />
+                <Route
+                  path="devices"
+                  element={
+                    <Page title="Devices">
+                      <DevicesPage onSignedOut={onSignedOut} />
+                    </Page>
+                  }
+                />
+                <Route
+                  path="server"
+                  element={
+                    <Page title="Server">
+                      <ServerStatus config={config} onDisconnected={onDisconnected} />
+                    </Page>
+                  }
+                />
+              </Route>
             </Routes>
           </div>
         </main>
       </div>
+      {searching && <CommandPalette onClose={() => setSearching(false)} />}
     </MemoryRouter>
   );
 }
@@ -168,7 +231,7 @@ function Unread() {
   const unread = useInbox().data?.unread ?? 0;
   if (unread === 0) return null;
   return (
-    <span className="ml-auto rounded-full bg-primary px-1.5 text-on-primary text-xs tabular-nums">
+    <span className="pop absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] text-white leading-4">
       {unread}
     </span>
   );
@@ -176,9 +239,9 @@ function Unread() {
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <>
-      <h1 className="mb-6 font-semibold text-xl">{title}</h1>
+    <div className="max-w-2xl">
+      <h1 className="mb-6 font-semibold text-2xl">{title}</h1>
       {children}
-    </>
+    </div>
   );
 }

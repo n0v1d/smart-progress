@@ -10,6 +10,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { ErrorNote } from "../../components";
 import { api, dataFrom } from "../../lib/api";
+import { DAY, ROW } from "../ui/toggles";
 
 /** ISO numbering: Monday is 1. */
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -73,22 +74,26 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
         <label htmlFor="timezone" className="font-semibold">
           Timezone
         </label>
-        <Select id="timezone" {...form.register("timezone")}>
+        <Select id="timezone" title="A day ends at midnight here" {...form.register("timezone")}>
           {timezones(user.timezone).map((zone) => (
             <option key={zone} value={zone}>
               {zone}
             </option>
           ))}
         </Select>
-        <span className="text-muted text-xs">A day ends at midnight here.</span>
       </div>
 
       <fieldset>
         <legend className="font-semibold">Working days</legend>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {DAYS.map((day, index) => (
-            <label key={day} className="flex items-center gap-1.5">
-              <input type="checkbox" value={String(index + 1)} {...form.register("workingDays")} />
+            <label key={day} className={DAY}>
+              <input
+                type="checkbox"
+                value={String(index + 1)}
+                className="sr-only"
+                {...form.register("workingDays")}
+              />
               {day.slice(0, 3)}
             </label>
           ))}
@@ -139,13 +144,13 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
           min={0}
           max={10}
           className="w-28"
+          title="Missed days a streak forgives"
           aria-invalid={errors.freezesPerMonth !== undefined}
           {...form.register("freezesPerMonth")}
         />
-        <span className={errors.freezesPerMonth ? "text-danger text-xs" : "text-muted text-xs"}>
-          {errors.freezesPerMonth?.message ??
-            "A missed day each streak forgives instead of starting again."}
-        </span>
+        {errors.freezesPerMonth && (
+          <span className="text-danger text-xs">{errors.freezesPerMonth.message}</span>
+        )}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -159,14 +164,9 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
         </Select>
       </div>
 
-      <label className="flex items-start gap-2">
-        <input type="checkbox" className="mt-1" {...form.register("gamification")} />
-        <span>
-          <span className="font-semibold">Points, levels and achievements</span>
-          <span className="block text-muted text-xs">
-            Turning this off only hides them. Points are still counted.
-          </span>
-        </span>
+      <label className={ROW} title="Turning this off only hides them">
+        Points, levels and achievements
+        <input type="checkbox" className="switch" {...form.register("gamification")} />
       </label>
 
       <ErrorNote error={save.error} />

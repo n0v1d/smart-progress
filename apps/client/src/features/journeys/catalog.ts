@@ -2,15 +2,22 @@
 import type { Method } from "@momentum/shared-types";
 import {
   Book,
+  Clock,
   Code,
   Cpu,
   Dumbbell,
+  Flag,
   GraduationCap,
+  Hash,
   Heart,
   Languages,
+  ListChecks,
   type LucideIcon,
   Music,
   PenLine,
+  Percent,
+  Repeat,
+  Ruler,
   Target,
   Video,
   Wrench,
@@ -47,15 +54,15 @@ export const ACCENTS = [
 export const accentStyle = (accent: string) =>
   ({ "--accent": `var(--accent-${accent})` }) as CSSProperties;
 
-export const METHOD_LABELS: Record<Method, string> = {
-  count: "Count (videos, problems, lessons)",
-  pages: "Pages of a book",
-  time: "Time spent",
-  habit: "A habit to repeat",
-  percentage: "A percentage I set myself",
-  custom: "My own unit",
-  tasks: "A list of tasks",
-  milestones: "Weighted milestones",
+export const METHOD_LABELS: Record<Method, { name: string; hint: string; icon: LucideIcon }> = {
+  count: { name: "Count", hint: "Videos, problems, lessons", icon: Hash },
+  pages: { name: "Pages", hint: "Pages of a book", icon: Book },
+  time: { name: "Time", hint: "Time spent", icon: Clock },
+  habit: { name: "Habit", hint: "Something to repeat", icon: Repeat },
+  percentage: { name: "Percent", hint: "A percentage you set", icon: Percent },
+  custom: { name: "Custom", hint: "Your own unit", icon: Ruler },
+  tasks: { name: "Tasks", hint: "A list to tick off", icon: ListChecks },
+  milestones: { name: "Milestones", hint: "Weighted stages", icon: Flag },
 };
 
 export const STATUS_LABELS: Record<string, string> = {

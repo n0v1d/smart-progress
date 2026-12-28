@@ -25,7 +25,7 @@ flowchart LR
     API --> PG
     API --> Files
   end
-  Core -- "HTTPS + WebSocket" --> CF["Cloudflare edge"]
+  Core -- "HTTPS" --> CF["Cloudflare edge"]
   CF -- "Tunnel" --> Nginx
 ```
 

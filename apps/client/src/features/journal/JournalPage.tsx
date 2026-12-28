@@ -1,9 +1,10 @@
 import { Button, Select } from "@momentum/ui";
-import { Plus } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Loading } from "../daily/Loading";
 import { useJourneys } from "../journeys/queries";
+import { Empty } from "../ui/bits";
 import { EntryCard } from "./EntryCard";
 import { EntryForm } from "./EntryForm";
 import { useJournal } from "./queries";
@@ -19,7 +20,7 @@ export function JournalPage() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="font-semibold text-xl">Journal</h1>
+        <h1 className="font-semibold text-2xl">Journal</h1>
         {!writing && (
           <Button onClick={() => setWriting(true)}>
             <Plus />
@@ -47,12 +48,10 @@ export function JournalPage() {
         <Loading query={journal} />
         {journal.data && (
           <>
-            {journal.data.items.length === 0 && (
-              <p className="text-muted">
-                Nothing written yet. A few lines after a session are enough to pick up from later.
-              </p>
+            {journal.data.items.length === 0 && !writing && (
+              <Empty icon={BookOpen} title="A few lines now save an hour later" />
             )}
-            <div className="flex flex-col divide-y divide-border">
+            <div className="flex flex-col gap-3">
               {journal.data.items.map((entry) => (
                 <EntryCard key={entry.id} entry={entry} />
               ))}

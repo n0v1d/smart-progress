@@ -1,6 +1,6 @@
 # Momentum — Testing Strategy
 
-**Current state (M9):** 165 Rust tests and 41 UI tests. Server tests need PostgreSQL (`DATABASE_URL`).
+**Current state (M10):** 169 Rust tests and 44 UI tests. Server tests need PostgreSQL (`DATABASE_URL`).
 
 Two more tests are skipped unless asked for, because they need a real Keychain and a running server with no accounts:
 `MOMENTUM_E2E_URL=… MOMENTUM_E2E_SETUP_CODE=… cargo test -p momentum-client -- --ignored`

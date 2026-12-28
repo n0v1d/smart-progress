@@ -1,6 +1,10 @@
 //! The only place for operating-system specific code.
 
 mod credentials;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod desktop;
+#[cfg(target_os = "macos")]
+mod menu;
 pub mod tray;
 
 pub use credentials::credential_store;

@@ -4,6 +4,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { ErrorNote } from "../../components";
 import { api, dataFrom } from "../../lib/api";
 import { Loading } from "../daily/Loading";
+import { ROW } from "../ui/toggles";
 import { remindersKey, useReminderChange, useReminders } from "./queries";
 
 const TIMES = [
@@ -25,15 +26,15 @@ export function ReminderSettings() {
   const reminders = useReminders();
   return (
     <section aria-labelledby="reminders" className="mt-10">
-      <h2 id="reminders" className="mb-1 font-semibold">
+      <h2
+        id="reminders"
+        title="System notifications arrive while Momentum is running"
+        className="mb-4 font-semibold"
+      >
         Reminders
       </h2>
-      <p className="mb-4 text-muted text-xs">
-        System notifications arrive while Momentum is open, minimised or not. After quitting, they
-        wait in the Inbox.
-      </p>
       <Loading query={reminders} />
-      {reminders.data && <Form saved={reminders.data.settings} />}
+      {reminders.data?.settings && <Form saved={reminders.data.settings} />}
     </section>
   );
 }
@@ -65,13 +66,14 @@ function Form({ saved }: { saved: Settings }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <label className="flex items-center gap-2 font-semibold">
+      <label className={ROW}>
+        Send reminders
         <input
           type="checkbox"
+          className="switch"
           checked={settings.enabled}
           onChange={(event) => change({ enabled: event.target.checked })}
         />
-        Send reminders
       </label>
       <fieldset disabled={!settings.enabled} className="flex flex-col gap-4 disabled:opacity-60">
         <div className="grid grid-cols-3 gap-3">
@@ -106,16 +108,16 @@ function Form({ saved }: { saved: Settings }) {
             />
           </Labelled>
         </div>
-        <p className="text-muted text-xs">An empty time turns that reminder off. 0 days is off.</p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
+        <div className="grid grid-cols-2 gap-2">
           {SWITCHES.map(({ key, label }) => (
-            <label key={key} className="flex items-center gap-1.5">
+            <label key={key} className={ROW}>
+              {label}
               <input
                 type="checkbox"
+                className="switch"
                 checked={settings[key]}
                 onChange={(event) => change({ [key]: event.target.checked })}
               />
-              {label}
             </label>
           ))}
         </div>

@@ -18,6 +18,11 @@
     "allow-sync-status",
     "allow-sync-resolve",
     "allow-sync-now",
+    "allow-get-desktop-settings",
+    "allow-set-desktop-settings",
+    "allow-take-link",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "core:window:allow-set-theme",
     {
       "identifier": "opener:allow-open-url",

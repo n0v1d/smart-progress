@@ -12,7 +12,35 @@
 | M7 Gamification | built and tested on the Mac; not yet deployed |
 | M8 Reminders and analytics | built and tested on the Mac; not yet deployed |
 | M9 Offline and sync | built and tested on the Mac; not yet deployed |
-| M10 – M12 | not started |
+| M10 Native desktop and redesign | built on the Mac; not yet deployed |
+| M11 – M12 | not started |
+
+## M10 report (2026-12-28)
+
+**1. Implemented.** A new look on every screen: emerald theme with three other palettes, icon sidebar, progress rings, cards, tabs, switches and much less text. Search and quick add (⌘/Ctrl K), a macOS menu bar, tray items, remembered window size and place, close-to-tray and start-at-login choices, an optional global shortcut, `momentum://` links, and an overlaid title bar on macOS.
+
+**2. Files.** `src-tauri/src/platform/{desktop,menu,tray}.rs`, `desktop_settings.rs`, `links.rs`. UI: `features/ui/`, `features/shell/`, `features/settings/ThisComputer.tsx`, `packages/ui/src/tokens.css`, and every screen.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 15, including how updates will work.
+
+**4. How it works.** [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). The menu, links and the shortcut all store a destination and tell the page to fetch it.
+
+**5. Run locally.** [README](../README.md), unchanged.
+
+**6. Manual tests to try.** ⌘K and type "add 1". Close the window and reopen it from the Dock. Move and resize, quit, open again. Turn on the global shortcut and "open when this computer starts". Open `momentum://focus`. On Windows: tray click, snapping, the shortcuts and a link.
+
+**7. Automated results.** 169 Rust tests and 44 UI tests pass on the Mac. Seen in the built Mac app: the new screens, menu items, search from the menu, a `momentum://` link, closing without quitting, reopening, and the saved window state.
+
+**8. Limitations.**
+
+- Not tried: the global shortcut, start at login, the tray's items, and whether the window returns to its saved place.
+- Nothing seen running on Windows; CI only builds it.
+- No sidebar translucency and no automatic updates.
+- Performance has not been measured.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M10".
+
+**10. Next.** M11: cross-platform verification, on a real Windows laptop too.
 
 ## M9 report (2026-12-28)
 

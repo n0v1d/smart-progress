@@ -1,6 +1,7 @@
 import type { DayOff, TodayView } from "@momentum/shared-types";
 import { Button, Input, Select } from "@momentum/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { CalendarOff, X } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { ErrorNote } from "../../components";
 import { api, ensureOk } from "../../lib/api";
@@ -58,36 +59,37 @@ export function DaysOff({ view }: { view: TodayView }) {
   });
 
   return (
-    <section>
-      <h2 className="mb-2 font-semibold text-[15px]">Days off</h2>
-      {view.upcoming.length > 0 && (
-        <ul className="mb-2 flex flex-col gap-1">
+    <section aria-label="Days off" className="flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {!open && (
+          <Button variant="ghost" className="rounded-full" onClick={() => setOpen(true)}>
+            <CalendarOff />
+            Days off
+          </Button>
+        )}
+        <ul className="contents">
           {view.upcoming.map((off) => (
             <li
               key={`${off.journey_id} ${off.kind} ${off.from}`}
-              className="flex items-center justify-between gap-3"
+              className="flex items-center gap-1 rounded-full bg-sunken py-0.5 pr-1 pl-3 text-xs"
             >
               <span>{describe(off)}</span>
-              <Button
-                variant="ghost"
+              <button
+                type="button"
                 aria-label={`Remove ${describe(off)}`}
+                title={off.moved_from ? "Undo" : "Remove"}
                 disabled={remove.isPending}
                 onClick={() => remove.mutate(off)}
+                className="grid size-6 cursor-default place-items-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
               >
-                {off.moved_from ? "Undo" : "Remove"}
-              </Button>
+                <X className="size-3.5" />
+              </button>
             </li>
           ))}
         </ul>
-      )}
+      </div>
       <ErrorNote error={remove.error} />
-      {open ? (
-        <DaysOffForm view={view} onDone={() => setOpen(false)} />
-      ) : (
-        <Button variant="secondary" onClick={() => setOpen(true)}>
-          Plan days off
-        </Button>
-      )}
+      {open && <DaysOffForm view={view} onDone={() => setOpen(false)} />}
     </section>
   );
 }

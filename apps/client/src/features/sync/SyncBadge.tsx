@@ -56,13 +56,13 @@ export function SyncBadge() {
   const { icon: Icon, tone, text } = summary(sync);
 
   return (
-    <div className="relative mt-auto">
+    <div className="relative">
       {open && (
         <section
           aria-label="Sync"
-          className="absolute bottom-full left-0 mb-2 flex max-h-96 w-80 flex-col gap-3 overflow-y-auto rounded-card border border-border bg-surface p-3 shadow-lg"
+          className="tile rise absolute bottom-0 left-full z-40 ml-3 flex max-h-96 w-80 flex-col gap-3 overflow-y-auto p-4 shadow-xl"
         >
-          {sync.waiting.length === 0 && <p className="text-muted">Nothing is waiting.</p>}
+          <p className="font-semibold">{text}</p>
           {sync.waiting.map((item) => (
             <Item
               key={item.id}
@@ -78,12 +78,21 @@ export function SyncBadge() {
       <button
         type="button"
         aria-expanded={open}
+        aria-label={text}
+        title={text}
         onClick={() => setOpen((shown) => !shown)}
-        className="flex w-full cursor-default items-center gap-2 rounded-control px-2 py-1.5 text-muted text-xs hover:text-text focus-visible:outline-2 focus-visible:outline-primary"
+        className="relative grid size-11 cursor-default place-items-center rounded-control text-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <Icon className={cn("size-4", tone)} />
-        <span role="status">{text}</span>
+        <Icon className={cn("size-5", tone)} />
+        {sync.waiting.length > 0 && (
+          <span className="absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-text px-1 text-[10px] text-bg leading-4">
+            {sync.waiting.length}
+          </span>
+        )}
       </button>
+      <span role="status" className="sr-only">
+        {text}
+      </span>
     </div>
   );
 }

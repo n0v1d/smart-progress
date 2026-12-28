@@ -229,8 +229,9 @@ describe("today", () => {
 
     const first = await screen.findByRole("region", { name: "Start here" });
     expect(within(first).getByText("Video course")).toBeTruthy();
-    expect(first.textContent).toContain("0 of 3 videos · 3 videos to go · 12-day streak");
-    expect(first.textContent).toContain("Next: Lecture 27");
+    expect(first.textContent).toContain("0 of 3 videos");
+    expect(within(first).getByText("12-day streak")).toBeTruthy();
+    expect(first.textContent).toContain("Lecture 27");
     expect(within(section("Then")).getByText("Reading")).toBeTruthy();
     expect(screen.getByText(/vacation on/)).toBeTruthy();
   });
@@ -279,11 +280,11 @@ describe("dashboard", () => {
   it("shows streaks and what happened on a chosen day", async () => {
     const { ui } = start();
 
-    await ui.click(await screen.findByRole("link", { name: "Dashboard" }));
+    await ui.click(await screen.findByRole("link", { name: "Insights" }));
     expect((await screen.findByRole("region", { name: "Streaks" })).textContent).toContain(
       "2 streak freezes left",
     );
-    expect(section("This week").textContent).toContain("1 of 2 planned sessions met · 3 entries");
+    expect(section("This week").textContent).toContain("1/2Sessions met3Entries");
 
     await ui.click(
       await screen.findByRole("button", { name: /(27 Dec|Dec 27),? 2026: a full day/ }),

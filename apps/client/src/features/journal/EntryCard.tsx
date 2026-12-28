@@ -1,11 +1,12 @@
 import type { JournalEntry } from "@momentum/shared-types";
-import { Button } from "@momentum/ui";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ConfirmButton } from "../../components";
 import { api, ensureOk } from "../../lib/api";
 import { idempotent } from "../../lib/operation";
 import { formatDay, formatMinutes } from "../journeys/format";
+import { IconButton } from "../ui/bits";
 import { Attachments } from "./Attachments";
 import { EntryForm } from "./EntryForm";
 import { Markdown } from "./Markdown";
@@ -54,7 +55,7 @@ export function EntryCard({ entry }: { entry: JournalEntry }) {
 
   if (editing) return <EntryForm entry={entry} onDone={() => setEditing(false)} />;
   return (
-    <article className="flex flex-col gap-2 py-4">
+    <article className="tile rise flex flex-col gap-2 p-4">
       <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 truncate">
           <span className="font-semibold">{formatDay(entry.local_date)}</span>
@@ -71,20 +72,25 @@ export function EntryCard({ entry }: { entry: JournalEntry }) {
           )}
           {facts.length > 0 && <span className="text-muted"> · {facts.join(" · ")}</span>}
         </p>
-        <Button
+        <IconButton
           variant="ghost"
-          aria-label={`Edit the entry of ${formatDay(entry.local_date)}`}
+          label={`Edit the entry of ${formatDay(entry.local_date)}`}
           onClick={() => setEditing(true)}
         >
-          Edit
-        </Button>
+          <Pencil />
+        </IconButton>
       </div>
       <EntryText entry={entry} />
       <Attachments entry={entry} />
       <div>
         <ConfirmButton
           variant="ghost"
-          label="Delete entry"
+          label={
+            <>
+              <Trash2 aria-hidden />
+              <span className="sr-only">Delete entry</span>
+            </>
+          }
           title="Delete this entry?"
           detail="It and its files leave the journal."
           confirmLabel="Delete"

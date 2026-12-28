@@ -1,8 +1,8 @@
 import type { Idea, IdeaFields, User } from "@momentum/shared-types";
-import { Button, Field, Input, Select } from "@momentum/ui";
+import { Button, cn, Field, Input, Select } from "@momentum/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Plus, Target } from "lucide-react";
+import { Gauge, Lightbulb, Pencil, Plus, Rocket, Target } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ConfirmButton, ErrorNote } from "../../components";
@@ -13,6 +13,7 @@ import { accentStyle, ICONS } from "../journeys/catalog";
 import { plural } from "../journeys/format";
 import { JourneyForm } from "../journeys/JourneyForm";
 import { useRefresh } from "../journeys/queries";
+import { Chip, Empty, IconButton } from "../ui/bits";
 
 const ideasKey = ["user", "ideas"];
 const DIFFICULTY: Record<string, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
@@ -33,8 +34,16 @@ export function IdeasPage() {
 
   return (
     <>
-      <div className="mb-2 flex items-center justify-between gap-4">
-        <h1 className="font-semibold text-xl">Ideas</h1>
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <h1 className="font-semibold text-2xl">Ideas</h1>
+        {data && (
+          <Chip
+            icon={Target}
+            value={`${data.active}/${data.active_limit}`}
+            label={`${data.active} of ${data.active_limit} journeys in progress`}
+            className="mr-auto"
+          />
+        )}
         {!adding && (
           <Button onClick={() => setAdding(true)}>
             <Plus />
@@ -42,21 +51,21 @@ export function IdeasPage() {
           </Button>
         )}
       </div>
-      <p className="mb-6 text-muted">
-        Keep the things you might do one day here, so they stop crowding what you are doing now.
-      </p>
       <Loading query={ideas} />
       {data && (
         <div className="flex flex-col gap-4">
           {data.active >= data.active_limit && (
-            <p className="rounded-card border border-border bg-surface p-4">
-              {plural(data.active, "journey")} in progress, which is your limit. Complete, pause or
-              archive one before starting another.
+            <p className="tile flex items-center gap-3 border-warning p-4">
+              <Gauge className="size-5 shrink-0 text-warning" />
+              {plural(data.active, "journey")} in progress, which is your limit. Finish or pause one
+              first.
             </p>
           )}
           {adding && <IdeaForm onDone={() => setAdding(false)} />}
-          {data.items.length === 0 && !adding && <p className="text-muted">No ideas yet.</p>}
-          <ul className="flex flex-col divide-y divide-border">
+          {data.items.length === 0 && !adding && (
+            <Empty icon={Lightbulb} title="Park the things you might do one day" />
+          )}
+          <ul className="grid grid-cols-2 items-start gap-3">
             {data.items.map((idea) => (
               <IdeaRow key={idea.id} idea={idea} />
             ))}
@@ -98,44 +107,63 @@ function IdeaRow({ idea }: { idea: Idea }) {
   ].filter(Boolean);
 
   return (
-    <li className="flex flex-col gap-2 py-3" style={accentStyle(idea.accent)}>
-      <div className="flex items-start gap-3">
-        <Icon className="mt-0.5 size-4.5 shrink-0 text-(--accent)" />
-        <div className="min-w-0 flex-1">
-          <p className="select-text font-semibold">{idea.name}</p>
-          {facts.length > 0 && <p className="text-muted text-xs">{facts.join(" · ")}</p>}
-          {idea.description && (
-            <p className="select-text whitespace-pre-wrap">{idea.description}</p>
-          )}
-          {idea.notes && <p className="select-text whitespace-pre-wrap text-muted">{idea.notes}</p>}
+    <li
+      className={cn("tile rise flex flex-col gap-3 p-4", editing && "col-span-2")}
+      style={accentStyle(idea.accent)}
+    >
+      <div className="flex items-center gap-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-sunken">
+          <Icon className="size-6 text-(--accent)" />
+        </span>
+        <p className="min-w-0 flex-1 select-text truncate font-semibold">{idea.name}</p>
+        <IconButton
+          variant="ghost"
+          label={`Edit ${idea.name}`}
+          aria-expanded={editing}
+          onClick={() => setEditing(!editing)}
+        >
+          <Pencil />
+        </IconButton>
+        <IconButton
+          variant="primary"
+          label={`Start ${idea.name}`}
+          onClick={() => navigate(`/ideas/${idea.id}/start`)}
+        >
+          <Rocket />
+        </IconButton>
+      </div>
+      {facts.length > 0 && (
+        <p className="flex flex-wrap gap-1.5">
+          {facts.map((fact) => (
+            <span key={String(fact)} className="rounded-full bg-sunken px-2 py-0.5 text-xs">
+              {fact}
+            </span>
+          ))}
+        </p>
+      )}
+      {idea.description && (
+        <p className="line-clamp-2 select-text whitespace-pre-wrap text-muted">
+          {idea.description}
+        </p>
+      )}
+      {idea.notes && editing && (
+        <p className="select-text whitespace-pre-wrap text-muted">{idea.notes}</p>
+      )}
+      {idea.links.length > 0 && (
+        <p className="flex flex-wrap gap-3">
           {idea.links.map((link) => (
             <button
               key={`${link.title} ${link.url}`}
               type="button"
               title={link.url}
-              className="mr-3 cursor-default rounded-control text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+              className="cursor-default rounded-control text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
               onClick={() => openUrl(link.url).catch(setLinkError)}
             >
               {link.title}
             </button>
           ))}
-        </div>
-        <Button
-          variant="ghost"
-          aria-label={`Edit ${idea.name}`}
-          aria-expanded={editing}
-          onClick={() => setEditing(!editing)}
-        >
-          Edit
-        </Button>
-        <Button
-          variant="secondary"
-          aria-label={`Start ${idea.name}`}
-          onClick={() => navigate(`/ideas/${idea.id}/start`)}
-        >
-          Start
-        </Button>
-      </div>
+        </p>
+      )}
       <ErrorNote error={linkError} />
       {editing && (
         <div className="flex flex-col items-start gap-2">

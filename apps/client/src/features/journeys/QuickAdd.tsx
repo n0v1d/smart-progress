@@ -41,12 +41,15 @@ export function QuickAdd({
   return (
     <div className="flex shrink-0 flex-col items-end gap-1">
       <Button
-        variant="secondary"
         aria-label={`Add 1 to ${journey.name}`}
+        title="Add 1"
+        className="relative size-10 rounded-full p-0 text-base tabular-nums"
         disabled={add.isPending}
         onClick={() => add.mutate()}
       >
-        +1
+        <span key={journey.metric.current} className="pop">
+          +1
+        </span>
       </Button>
       {add.isError && (
         <span role="alert" className="text-danger text-xs">

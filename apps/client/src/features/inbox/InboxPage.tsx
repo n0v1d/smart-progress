@@ -1,8 +1,10 @@
 import { Button, cn } from "@momentum/ui";
+import { Bell, Check, CheckCheck, Clock } from "lucide-react";
 import { ErrorNote } from "../../components";
 import { api, dataFrom } from "../../lib/api";
 import { idempotent } from "../../lib/operation";
 import { Loading } from "../daily/Loading";
+import { Empty, IconButton } from "../ui/bits";
 import { inboxKey, useInbox, useReminderChange } from "./queries";
 
 const when = (at: string) =>
@@ -28,39 +30,46 @@ export function InboxPage() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="font-semibold text-xl">Inbox</h1>
+        <h1 className="font-semibold text-2xl">Inbox</h1>
         {(inbox.data?.unread ?? 0) > 0 && (
           <Button variant="secondary" onClick={() => readAll.mutate(null)}>
+            <CheckCheck />
             Mark all read
           </Button>
         )}
       </div>
       <Loading query={inbox} />
       <ErrorNote error={read.error ?? readAll.error ?? snooze.error} />
-      {inbox.data?.items.length === 0 && (
-        <p className="text-muted">
-          Nothing yet. Reminders appear here, and as system notifications while Momentum is open.
-        </p>
-      )}
-      <ul className="divide-y divide-border">
+      {inbox.data?.items.length === 0 && <Empty icon={Bell} title="All caught up" />}
+      <ul className="flex flex-col gap-2">
         {inbox.data?.items.map((item) => (
-          <li key={item.id} className="flex items-start gap-3 py-3">
-            <div className={cn("min-w-0 flex-1", item.read_at && "text-muted")}>
-              <p className={cn(!item.read_at && "font-semibold")}>{item.title}</p>
-              <p>{item.body}</p>
-              <p className="text-muted text-xs">
-                {when(item.created_at)}
-                {item.snoozed_until && ` · snoozed until ${when(item.snoozed_until)}`}
-              </p>
+          <li
+            key={item.id}
+            className={cn("tile rise flex items-center gap-3 p-4", item.read_at && "opacity-60")}
+          >
+            <Bell
+              aria-hidden
+              className={cn("size-5 shrink-0", item.read_at ? "text-muted" : "text-primary")}
+            />
+            <div className="min-w-0 flex-1" title={when(item.created_at)}>
+              <p className="font-semibold">{item.title}</p>
+              <p className="text-muted">{item.body}</p>
+              {item.snoozed_until && (
+                <p className="text-muted text-xs">Snoozed until {when(item.snoozed_until)}</p>
+              )}
             </div>
             {!item.read_at && (
               <>
-                <Button variant="ghost" onClick={() => snooze.mutate(item.id)}>
-                  In an hour
-                </Button>
-                <Button variant="ghost" onClick={() => read.mutate(item.id)}>
-                  Done
-                </Button>
+                <IconButton
+                  variant="ghost"
+                  label="In an hour"
+                  onClick={() => snooze.mutate(item.id)}
+                >
+                  <Clock />
+                </IconButton>
+                <IconButton label="Done" onClick={() => read.mutate(item.id)}>
+                  <Check />
+                </IconButton>
               </>
             )}
           </li>

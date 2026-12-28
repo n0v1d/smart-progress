@@ -310,6 +310,8 @@ describe("signed in", () => {
     const deleted = () =>
       calls.filter((c) => c.command === "api_request" && requestOf(c.args).method === "DELETE");
 
+    await ui.click(await screen.findByRole("link", { name: "Settings" }));
+
     await ui.click(await screen.findByRole("link", { name: "Devices" }));
     await screen.findByText("Old PC");
     expect(screen.getByText("This device")).toBeTruthy();
@@ -325,6 +327,8 @@ describe("signed in", () => {
   it("returns to sign-in after signing out", async () => {
     const calls = mockCore(signedIn);
     const ui = renderApp();
+
+    await ui.click(await screen.findByRole("link", { name: "Settings" }));
 
     await ui.click(await screen.findByRole("link", { name: "Account" }));
     await ui.click(screen.getByRole("button", { name: "Sign out" }));

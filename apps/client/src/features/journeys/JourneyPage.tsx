@@ -2,7 +2,7 @@ import type { Journey, User } from "@momentum/shared-types";
 import { Button } from "@momentum/ui";
 import { useMutation } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ChevronLeft, Target } from "lucide-react";
+import { ArrowRight, ChevronLeft, Pencil, Sun, Target, Timer, Trophy } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmButton, ErrorNote } from "../../components";
@@ -13,6 +13,9 @@ import { JourneyReminder } from "../inbox/JourneyReminder";
 import { Milestones } from "../projects/Milestones";
 import { Tasks } from "../projects/Tasks";
 import { Forecast } from "../reports/Forecast";
+import { IconButton, Streak } from "../ui/bits";
+import { Ring } from "../ui/Ring";
+import { Tabs } from "../ui/Tabs";
 import { CoverImage } from "./CoverImage";
 import { accentStyle, actionLabel, ICONS, STATUS_LABELS } from "./catalog";
 import { formatAmount, formatDay, formatDone, formatProgress, plural } from "./format";
@@ -20,8 +23,8 @@ import { History } from "./History";
 import { JourneyForm } from "./JourneyForm";
 import { LeftOff } from "./LeftOff";
 import { LogForm } from "./LogForm";
-import { MomentumLine } from "./MomentumLine";
 import { OtherMeasures } from "./OtherMeasures";
+import { canQuickAdd, QuickAdd } from "./QuickAdd";
 import { useJourney, useRefresh, useReload } from "./queries";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -155,108 +158,57 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
 
   const open = journey.status === "active" || journey.status === "paused";
   const finished = metric.percent === 100 && journey.next_statuses.includes("completed");
+  const next = nextStep(journey);
+  const percent = typeof metric.percent === "number" ? metric.percent : null;
+  const countsLeft =
+    Number(metric.remaining) > 0 &&
+    metric.method !== "percentage" &&
+    metric.method !== "milestones";
+  const milestones = (
+    <Section title="Milestones">
+      <Milestones journey={journey} />
+    </Section>
+  );
 
-  return (
-    <div className="flex flex-col gap-8" style={accentStyle(journey.accent)}>
-      <header className="flex flex-col gap-3">
-        {journey.cover_file_id && (
-          <CoverImage
-            fileId={journey.cover_file_id}
-            className="h-40 w-full rounded-card object-cover"
-          />
-        )}
-        <div className="flex items-start gap-3">
-          <Icon className="mt-1 size-4.5 shrink-0 text-(--accent)" />
-          <div className="min-w-0 flex-1">
-            <h1 className="select-text font-semibold text-xl">{journey.name}</h1>
-            <p className="text-muted">
-              {STATUS_LABELS[journey.status]}
-              {journey.category && ` · ${journey.category}`}
-              {journey.deadline && ` · Due ${formatDay(journey.deadline)}`}
-              {journey.nearly_done && " · Nearly there"}
-            </p>
-          </div>
-          <Button variant="secondary" onClick={() => navigate(`/journeys/${journey.id}/edit`)}>
-            Edit
-          </Button>
-        </div>
-      </header>
-
-      <section aria-label="Progress" className="flex flex-col gap-3">
-        <p className="font-semibold text-2xl tabular-nums">{formatProgress(metric)}</p>
-        {typeof metric.percent === "number" && (
-          <>
-            <MomentumLine
-              label="Progress"
-              percent={metric.percent}
-              marks={[today.min_mark, today.full_mark]}
-            />
-            <p className="text-muted tabular-nums">
-              {metric.percent}% complete
-              {metric.remaining &&
-                metric.method !== "percentage" &&
-                metric.method !== "milestones" &&
-                ` · ${formatAmount(metric.remaining, metric)} left`}
-            </p>
-          </>
-        )}
-        {journey.status === "active" && metric.method !== "milestones" && (
-          <p className="tabular-nums">
-            {today.scheduled && today.full_target && today.min_target
-              ? `Today: ${formatDone(today.credit, today.full_target, metric)} (minimum ${shortAmount(today.min_target, metric)})`
-              : `Nothing planned today. Done today: ${formatAmount(today.credit, metric)}`}
-          </p>
-        )}
-        {finished && (
-          <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface p-4">
-            <p className="flex-1">You have reached the target. Mark it as completed?</p>
-            <Button disabled={move.isPending} onClick={() => move.mutate("completed")}>
-              Mark completed
-            </Button>
-          </div>
-        )}
-        {journey.status !== "archived" && metric.kinds.length > 0 && (
-          <LogForm journey={journey} metric={metric} />
-        )}
-      </section>
-
-      {nextStep(journey) && (
-        <Section title="Next action">
-          <p className="select-text">{nextStep(journey)}</p>
-        </Section>
-      )}
-
-      <Forecast journeyId={journey.id} />
-      <LeftOff journey={journey} />
-      {journey.status === "active" && <JourneyReminder journeyId={journey.id} />}
-
-      {metric.method === "milestones" && (
-        <Section title="Milestones">
-          <Milestones journey={journey} />
-        </Section>
-      )}
-
+  const plan = (
+    <>
+      {metric.method === "milestones" && milestones}
       <Section title="Tasks">
         <Tasks journey={journey} />
       </Section>
-
-      {metric.method !== "milestones" && (
-        <Section title="Milestones">
-          <Milestones journey={journey} />
-        </Section>
-      )}
-
+      {metric.method !== "milestones" && milestones}
       {journey.schedule && (
         <Section title="Daily plan">
           <p>{describePlan(journey)}</p>
           {journey.streak && <p className="mt-1 text-muted">{describeStreak(journey)}</p>}
         </Section>
       )}
+      {journey.status === "active" && <JourneyReminder journeyId={journey.id} />}
+    </>
+  );
 
+  const activity = (
+    <>
+      <Forecast journeyId={journey.id} />
+      <LeftOff journey={journey} />
       <Section title="Activity">
         <Heatmap journeyId={journey.id} weekStart={weekStart} />
       </Section>
+      {(open || journey.other_metrics.length > 0) && (
+        <Section title="Also tracking">
+          <OtherMeasures journey={journey} />
+        </Section>
+      )}
+      {(metric.kinds.length > 0 || journey.other_metrics.length > 0) && (
+        <Section title="History">
+          <History journey={journey} />
+        </Section>
+      )}
+    </>
+  );
 
+  const about = (
+    <>
       {(journey.description || journey.motivation) && (
         <Section title="About">
           {journey.description && (
@@ -269,48 +221,130 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
           )}
         </Section>
       )}
-
       {journey.links.length > 0 && <Links links={journey.links} />}
+      <div className="flex flex-wrap items-center gap-2">
+        {journey.next_statuses.map((to) => (
+          <Button
+            key={to}
+            variant="secondary"
+            disabled={move.isPending}
+            onClick={() => move.mutate(to)}
+          >
+            {actionLabel(journey.status, to)}
+          </Button>
+        ))}
+        <ConfirmButton
+          variant="ghost"
+          label="Delete"
+          title={`Delete ${journey.name}?`}
+          detail="The journey and its history disappear from the app. To keep them, archive it instead."
+          confirmLabel="Delete"
+          busy={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate()}
+        />
+      </div>
+      <ErrorNote error={move.error} />
+    </>
+  );
 
-      {(open || journey.other_metrics.length > 0) && (
-        <Section title="Also tracking">
-          <OtherMeasures journey={journey} />
-        </Section>
-      )}
-
-      {(metric.kinds.length > 0 || journey.other_metrics.length > 0) && (
-        <Section title="History">
-          <History journey={journey} />
-        </Section>
-      )}
-
-      <section className="flex flex-col gap-3 border-border border-t pt-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {journey.next_statuses.map((to) => (
-            <Button
-              key={to}
-              variant="secondary"
-              disabled={move.isPending}
-              onClick={() => move.mutate(to)}
-            >
-              {actionLabel(journey.status, to)}
-            </Button>
-          ))}
-          <ConfirmButton
-            variant="ghost"
-            label="Delete"
-            title={`Delete ${journey.name}?`}
-            detail="The journey and its history disappear from the app. To keep them, archive it instead."
-            confirmLabel="Delete"
-            busy={remove.isPending}
-            error={remove.error}
-            onConfirm={() => remove.mutate()}
+  return (
+    <div className="flex flex-col gap-6" style={accentStyle(journey.accent)}>
+      <header className="tile rise flex flex-col gap-5 overflow-hidden p-5">
+        {journey.cover_file_id && (
+          <CoverImage
+            fileId={journey.cover_file_id}
+            className="-mx-5 -mt-5 h-36 w-[calc(100%+2.5rem)] max-w-none object-cover"
           />
+        )}
+        <div className="flex items-center gap-5">
+          {percent === null ? (
+            <span className="grid size-24 shrink-0 place-items-center rounded-full bg-sunken">
+              <Icon className="size-9 text-(--accent)" />
+            </span>
+          ) : (
+            <Ring label="Progress" percent={percent} size={96} stroke={9}>
+              <span className="flex flex-col items-center">
+                <Icon className="size-5 text-(--accent)" />
+                <span className="font-semibold text-lg tabular-nums">{percent}%</span>
+              </span>
+            </Ring>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h1 className="select-text font-semibold text-2xl">{journey.name}</h1>
+            <p className="font-medium tabular-nums">{formatProgress(metric)}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {journey.status !== "active" && <Tag>{STATUS_LABELS[journey.status]}</Tag>}
+              {journey.category && <Tag>{journey.category}</Tag>}
+              {countsLeft && <Tag>{`${formatAmount(metric.remaining ?? "0", metric)} left`}</Tag>}
+              {journey.deadline && <Tag>{`Due ${formatDay(journey.deadline)}`}</Tag>}
+              {journey.streak && journey.streak.current > 0 && <Streak {...journey.streak} />}
+              {journey.nearly_done && <Tag>Nearly there</Tag>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-start">
+            {canQuickAdd(journey) && <QuickAdd journey={journey} />}
+            {journey.status === "active" && metric.method === "time" && (
+              <IconButton
+                variant="primary"
+                label={`Focus on ${journey.name}`}
+                onClick={() => navigate(`/focus?journey=${journey.id}`)}
+              >
+                <Timer />
+              </IconButton>
+            )}
+            <IconButton
+              variant="ghost"
+              label="Edit"
+              onClick={() => navigate(`/journeys/${journey.id}/edit`)}
+            >
+              <Pencil />
+            </IconButton>
+          </div>
         </div>
-        <ErrorNote error={move.error} />
-      </section>
+
+        {journey.status === "active" && metric.method !== "milestones" && (
+          <p className="flex items-center gap-2 tabular-nums">
+            <Sun className="size-4 text-primary" />
+            {today.scheduled && today.full_target && today.min_target
+              ? `Today: ${formatDone(today.credit, today.full_target, metric)} (minimum ${shortAmount(today.min_target, metric)})`
+              : `Nothing planned today. Done today: ${formatAmount(today.credit, metric)}`}
+          </p>
+        )}
+        {next && (
+          <p className="flex items-center gap-2">
+            <ArrowRight aria-label="Next:" className="size-4 shrink-0 text-(--accent)" />
+            <span className="select-text">{next}</span>
+          </p>
+        )}
+        {finished && (
+          <div className="rise flex flex-wrap items-center gap-3 rounded-card bg-sunken p-3">
+            <Trophy className="size-5 text-warning" />
+            <p className="flex-1 font-medium">Target reached</p>
+            <Button disabled={move.isPending} onClick={() => move.mutate("completed")}>
+              Mark completed
+            </Button>
+          </div>
+        )}
+        {journey.status !== "archived" && metric.kinds.length > 0 && (
+          <LogForm journey={journey} metric={metric} />
+        )}
+      </header>
+
+      <Tabs
+        label={`${journey.name} sections`}
+        tabs={[
+          { name: "Plan", content: plan },
+          { name: "Activity", content: activity },
+          { name: "Manage", content: about },
+        ]}
+      />
     </div>
   );
+}
+
+function Tag({ children }: { children: ReactNode }) {
+  return <span className="rounded-full bg-sunken px-2 py-0.5 text-xs">{children}</span>;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

@@ -1,6 +1,16 @@
 import type { Report } from "@momentum/shared-types";
 import { Button, cn } from "@momentum/ui";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  CalendarCheck,
+  CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  type LucideIcon,
+  Target,
+  Timer,
+} from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Loading } from "../daily/Loading";
@@ -32,7 +42,7 @@ export function ReportsPage() {
 
   return (
     <>
-      <h1 className="mb-4 font-semibold text-xl">Analytics</h1>
+      <h1 className="sr-only">Analytics</h1>
       <div className="mb-6 flex flex-wrap items-center gap-2">
         {PERIODS.map(({ name, label }) => (
           <Button
@@ -69,11 +79,22 @@ export function ReportsPage() {
   );
 }
 
-function Figure({ label, value, change }: { label: string; value: string; change: string }) {
+function Figure({
+  icon: Icon,
+  label,
+  value,
+  change,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  change: string;
+}) {
   return (
-    <div className="rounded-card border border-border p-3">
+    <div title={change} className="tile lift flex flex-col items-center gap-1 p-4 text-center">
+      <Icon aria-hidden className="size-5 text-primary" />
+      <dd className="font-semibold text-2xl tabular-nums">{value}</dd>
       <dt className="text-muted text-xs">{label}</dt>
-      <dd className="font-semibold text-xl tabular-nums">{value}</dd>
       <dd className="text-muted text-xs tabular-nums">{change}</dd>
     </div>
   );
@@ -96,32 +117,38 @@ function Body({ data }: { data: Report }) {
   }));
   const figures = [
     {
+      icon: Clock,
       label: "Time logged",
       value: minutesText(totals.minutes),
       change: versus(totals.minutes, previous.minutes, minutesText),
     },
     {
+      icon: Target,
       label: "Consistency",
       value: totals.consistency === null ? "—" : `${totals.consistency}%`,
       change:
         totals.planned > 0 ? `${totals.met} of ${totals.planned} targets met` : "Nothing planned",
     },
     {
+      icon: CalendarCheck,
       label: "Active days",
       value: String(totals.active_days),
       change: versus(totals.active_days, previous.active_days, String),
     },
     {
+      icon: Timer,
       label: "Focus sessions",
       value: String(totals.focus_sessions),
       change: `${minutesText(totals.focus_minutes)} of focus`,
     },
     {
+      icon: CheckCheck,
       label: "Finished",
       value: plural(totals.tasks_done, "task"),
       change: plural(totals.journeys_completed, "journey"),
     },
     {
+      icon: Flame,
       label: "Longest streak",
       value: plural(data.best_streak, "day"),
       change:
@@ -131,7 +158,7 @@ function Body({ data }: { data: Report }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <dl className="grid grid-cols-3 gap-2">
+      <dl className="rise grid grid-cols-3 gap-3">
         {figures.map((figure) => (
           <Figure key={figure.label} {...figure} />
         ))}

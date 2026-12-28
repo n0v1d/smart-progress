@@ -2,41 +2,50 @@
 
 ## 1. Character
 
-Calm, precise, quietly encouraging. A tool you want to open every morning, not a game shouting for attention.
+Calm, precise, quietly encouraging, and something to touch more than to read. Redesigned in M10.
 
 Principles:
 
-1. **Content over containers.** Lists with good spacing before cards. A card only when it groups actions.
-2. **One accent at a time.** Neutrals everywhere; the journey's accent marks its progress.
-3. **Numbers are first class.** Tabular figures, clear units.
-4. **Motion explains change**, then stops.
+1. **Show, then tell.** A ring, an icon and a number before a sentence. The words live in a tooltip and a screen-reader label.
+2. **Cards you can act on.** One thing per card, with its actions on it.
+3. **One thing at a time.** Related sections sit behind tabs instead of down one long page.
+4. **Numbers are first class.** Tabular figures, clear units.
+5. **Motion explains change**, then stops.
 
-## 2. Signature element: the momentum line
+## 2. Signature element: the progress ring
 
-Each journey shows a thin horizontal track: filled to its completion, with a tick for today's minimum and a second for today's full target just ahead of the fill. It answers "how far" and "what today" in one glance, and replaces large progress rings on every card. This is the app's own identity.
+A ring in the journey's colour, filled to its completion, with the journey's icon in the middle. It fills smoothly when you log and bounces when full. The thin "momentum line" remains for rows in a list, such as milestones.
 
 ## 3. Colour tokens
 
-Defined as CSS variables in `packages/ui`, consumed through Tailwind. Starting values; contrast is verified in M2.
+Defined as CSS variables in `packages/ui/src/tokens.css`. Neutrals are warm greys; the brand colour is one of four palettes, chosen per computer (Settings, This computer). Emerald is the default.
 
 | Token            | Light     | Dark      |
 | ---------------- | --------- | --------- |
-| `bg`             | `#FBFBFA` | `#141517` |
-| `surface`        | `#FFFFFF` | `#1B1D20` |
-| `surface-sunken` | `#F4F4F2` | `#101113` |
-| `border`         | `#E6E6E2` | `#2A2D31` |
-| `text`           | `#1A1B1E` | `#ECEDEE` |
-| `text-muted`     | `#62656B` | `#9BA0A8` |
-| `primary`        | `#3D5AFE` | `#7C8CFF` |
+| `bg`             | `#F7F7F5` | `#121313` |
+| `surface`        | `#FFFFFF` | `#1B1D1D` |
+| `surface-sunken` | `#EFEFEC` | `#0D0E0E` |
+| `border`         | `#E3E3DE` | `#2C2F2F` |
+| `text`           | `#171A19` | `#ECEEED` |
+| `text-muted`     | `#5F6663` | `#9BA29F` |
 | `success`        | `#177A50` | `#4CC38A` |
 | `warning`        | `#9A5B00` | `#E5A23D` |
 | `danger`         | `#C62F3B` | `#F2707A` |
 
+| Palette (`primary`) | Light     | Dark      |
+| ------------------- | --------- | --------- |
+| Emerald             | `#0B7A55` | `#3DDC9A` |
+| Ocean               | `#0369A1` | `#4CC3F7` |
+| Ember               | `#B4470F` | `#FF9A52` |
+| Graphite            | `#30343A` | `#DFE3E8` |
+
+Every palette passes WCAG AA for its button text and on the page background (lowest ratio 5.0).
+
 Heatmap uses five steps of one green, each distinguishable in both themes, plus a tooltip and a text value so colour is never the only signal.
 
-Journey accents: eight curated hues, each with a tested light and dark variant. No free colour picker.
+Journey accents: eight curated hues, each with a light and dark variant. No free colour picker.
 
-No gradients as decoration. Translucency only in the macOS sidebar, with a solid fallback and a setting to turn it off.
+No gradients as decoration. No sidebar translucency (see DECISIONS.md).
 
 ## 4. Typography
 
@@ -59,25 +68,22 @@ No downloaded fonts: nothing remote, smaller app, native feel.
 ## 5. Space, shape, depth
 
 - 4 px grid: 4, 8, 12, 16, 24, 32, 48.
-- Radius: 6 controls, 10 cards, 14 dialogs.
-- Depth from borders and surface steps; shadows only on floating layers.
-- Row height 36 px (compact 30).
+- Radius: 10 controls, 16 cards; pills and icon buttons are round.
+- Depth from borders and surface steps; cards that open lift under the pointer.
 
 ## 6. Layout
 
 ```text
-┌──────────┬───────────────────────────────┬────────────┐
-│ Sidebar  │ Toolbar: title · search · add │            │
-│ 220 px   ├───────────────────────────────┤ Inspector  │
-│ collapses│ Content, max 960 px reading   │ (optional) │
-│ to 56 px │ width                         │ 320 px     │
-│ sync dot │                               │            │
-└──────────┴───────────────────────────────┴────────────┘
+┌──────┬──────────────────────────────────────┐
+│ Icon │                                      │
+│ rail │  Content, centred, max 896 px        │
+│ 76px │  grids of 2 or 3 cards               │
+└──────┴──────────────────────────────────────┘
 ```
 
-Minimum window 900 × 600. Below 1100 px the inspector becomes a sheet and the sidebar collapses.
+The rail holds Today, Journeys, Focus, Journal, Insights and Ideas, then search, inbox, settings and the sync state. A name appears beside an icon under the pointer. Insights holds Overview, Analytics, Timeline and Achievements; Settings holds Preferences, This computer, Account, Devices and Server.
 
-Platform differences are tokens and small adapters, not separate pages: traffic-light inset on macOS; native title bar on Windows (keeps snapping, maximise and accessibility working for free).
+Minimum window 900 × 600. Platform differences are tokens and small adapters, not separate pages: on macOS the title bar is overlaid and `--titlebar` leaves room for the traffic lights; Windows keeps its native title bar (snapping, maximise and accessibility work for free).
 
 ## 7. Motion
 
@@ -94,20 +100,18 @@ With "reduce motion", movement becomes a fade or nothing.
 
 `Mod` is ⌘ on macOS and Ctrl on Windows.
 
-| Keys    | Action             |
-| ------- | ------------------ |
-| Mod K   | command palette    |
-| Mod N   | quick add journey  |
-| Mod L   | quick log progress |
-| Mod Z   | undo last action   |
-| Mod F   | search             |
-| Mod ,   | settings           |
-| Mod 1–9 | sidebar sections   |
-| Mod B   | toggle sidebar     |
+| Keys        | Action                                   |
+| ----------- | ---------------------------------------- |
+| Mod K       | search: open a screen or journey, add 1  |
+| Mod N       | new journey                              |
+| Mod Shift N | new journal entry (macOS menu)           |
+| Mod ,       | settings                                 |
+| Mod 1–6     | sidebar sections                         |
+| Mod Shift M | search from any app (off until turned on) |
 
 ## 9. Required states
 
-Every data view designs **loading** (skeleton in the final shape), **empty** (one sentence and one action), **error** (what happened, retry, request ID), and **offline** (cached data with its age).
+Every data view designs **loading** (skeleton in the final shape), **empty** (an icon, a few words and one action), **error** (what happened, retry, request ID), and **offline** (cached data with its age).
 
 ## 10. Accessibility
 

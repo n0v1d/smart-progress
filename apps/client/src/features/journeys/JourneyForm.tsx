@@ -17,6 +17,7 @@ import { ErrorNote } from "../../components";
 import { api, dataFrom } from "../../lib/api";
 import { shrinkImage } from "../../lib/image";
 import { idempotent, useOperationKey } from "../../lib/operation";
+import { DAY, PILL, TILE } from "../ui/toggles";
 import { CoverImage } from "./CoverImage";
 import { ACCENTS, accentStyle, ICONS, METHOD_LABELS } from "./catalog";
 import { hoursToMinutes, minutesToHours } from "./format";
@@ -66,7 +67,7 @@ function startingValues(user: User, journey: Journey | undefined, idea: Idea | u
     category: journey?.category ?? idea?.category ?? "",
     priority: (journey?.priority ?? idea?.priority ?? "normal") as Values["priority"],
     icon: journey?.icon ?? idea?.icon ?? "target",
-    accent: journey?.accent ?? idea?.accent ?? "indigo",
+    accent: journey?.accent ?? idea?.accent ?? "teal",
     startDate: journey?.start_date ?? "",
     deadline: journey?.deadline ?? "",
     size: (journey?.size ?? "book") as Values["size"],
@@ -227,30 +228,51 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
       />
 
       {!journey && (
-        <div className="grid grid-cols-2 gap-4">
-          <Labelled id="method" label="How do you measure it?">
-            <Select id="method" {...form.register("method")}>
-              {METHODS.map((value) => (
-                <option key={value} value={value}>
-                  {METHOD_LABELS[value]}
-                </option>
-              ))}
-            </Select>
-          </Labelled>
-          <Labelled id="status" label="Where is it now?">
-            <Select id="status" {...form.register("status")}>
-              <option value="active">I am doing it</option>
-              <option value="planned">I plan to start</option>
-            </Select>
-          </Labelled>
-        </div>
+        <>
+          <fieldset>
+            <legend className="mb-2 font-semibold">How do you measure it?</legend>
+            <div className="grid grid-cols-4 gap-2">
+              {METHODS.map((value) => {
+                const { name, hint, icon: Icon } = METHOD_LABELS[value];
+                return (
+                  <label key={value} title={hint} className={TILE}>
+                    <input
+                      type="radio"
+                      value={value}
+                      aria-label={name}
+                      className="sr-only"
+                      {...form.register("method")}
+                    />
+                    <Icon className="size-5" />
+                    {name}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+          <fieldset className="flex gap-1 self-start rounded-full bg-sunken p-1">
+            <legend className="sr-only">Where is it now?</legend>
+            {[
+              ["active", "Doing it now"],
+              ["planned", "Later"],
+            ].map(([value, label]) => (
+              <label key={value} className={PILL}>
+                <input
+                  type="radio"
+                  value={value}
+                  className="sr-only"
+                  {...form.register("status")}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+        </>
       )}
 
       {(method === "tasks" || method === "milestones") && (
         <p className="text-muted">
-          {method === "tasks"
-            ? "Add the tasks on the journey's page. Ticked ones move it forward."
-            : "Add the milestones and their weights on the journey's page."}
+          {method === "tasks" ? "Add tasks" : "Add milestones"} after creating it.
         </p>
       )}
       {asksStart(method) && (
@@ -258,6 +280,7 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
           <Field
             id="start"
             label={`Already done${amountUnit}`}
+            title="Not counted as activity today"
             inputMode="decimal"
             placeholder="0"
             error={errors.start?.message}
@@ -284,12 +307,6 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
           )}
         </div>
       )}
-      {asksStart(method) && (
-        <p className="-mt-3 text-muted text-xs">
-          What you have already done is not counted as activity today.
-        </p>
-      )}
-
       <fieldset className="flex flex-col gap-3" hidden={method === "milestones"}>
         <legend className="mb-2 font-semibold">Daily plan</legend>
         <div className="flex flex-wrap items-end gap-4">
@@ -310,10 +327,15 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
               </Select>
             </Labelled>
           ) : (
-            <div className="flex h-9 flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
               {DAYS.map((day, index) => (
-                <label key={day} className="flex items-center gap-1.5">
-                  <input type="checkbox" value={String(index + 1)} {...form.register("days")} />
+                <label key={day} className={DAY}>
+                  <input
+                    type="checkbox"
+                    value={String(index + 1)}
+                    className="sr-only"
+                    {...form.register("days")}
+                  />
                   {day}
                 </label>
               ))}
@@ -347,7 +369,7 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
         </div>
       </fieldset>
 
-      <details className="rounded-card border border-border p-4" open={journey !== undefined}>
+      <details className="tile p-4" open={journey !== undefined}>
         <summary className="cursor-default font-semibold">More details</summary>
         <div className="mt-4 flex flex-col gap-4">
           <Area id="description" label="Description" {...form.register("description")} />

@@ -189,6 +189,14 @@ The server would otherwise date a change when it arrives, which may be days late
 
 The offline code talks to a `Remote` trait. The app gives it the real server; tests give it a pretend one that can be switched off.
 
+## Learned while building M10
+
+- **CSS variables as a theme switch.** The whole app reads `--primary`; a palette only sets `--brand` on `<html>`, so no component knows which colour is chosen.
+- **A ring is one SVG circle.** `stroke-dasharray` is its circumference and `stroke-dashoffset` hides the part not done; a CSS transition animates the change.
+- **Run events.** Tauri reports "the window wants to close" before it does. Calling `prevent_close` and hiding instead is all "keep running in the tray" is.
+- **Deep links are untrusted input.** `links.rs` turns a URL into one of a few known screens or nothing, and has tests for the things it must refuse.
+- **macOS copy and paste need an Edit menu.** The keys are menu shortcuts, so a custom menu without those items silently breaks them.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

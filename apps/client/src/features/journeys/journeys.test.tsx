@@ -182,7 +182,7 @@ describe("journeys", () => {
 
     await ui.click(await screen.findByRole("button", { name: "Create your first journey" }));
     await ui.type(screen.getByLabelText("Name"), "Programming");
-    await ui.selectOptions(screen.getByLabelText("How do you measure it?"), "time");
+    await ui.click(screen.getByRole("radio", { name: "Time" }));
     await ui.type(screen.getByLabelText("Total (hours)"), "100");
     await ui.click(screen.getByRole("button", { name: "Create journey" }));
 
@@ -256,7 +256,8 @@ describe("journeys", () => {
     const { writes, ui } = await start(() => ({ status: 204, headers: {}, body: "" }));
 
     await ui.click(await screen.findByRole("link", { name: /Video course/ }));
-    await ui.click(await screen.findByRole("button", { name: "Delete" }));
+    await ui.click(await screen.findByRole("tab", { name: "Manage" }));
+    await ui.click(screen.getByRole("button", { name: "Delete" }));
     expect(writes).toHaveLength(0);
     const confirm = screen.getAllByRole("button", { name: "Delete" }).at(-1);
     await ui.click(confirm as HTMLElement);

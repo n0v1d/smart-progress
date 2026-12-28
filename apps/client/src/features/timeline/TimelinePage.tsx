@@ -1,19 +1,31 @@
 import type { TimelineItem } from "@momentum/shared-types";
 import { Button, Input, Select } from "@momentum/ui";
+import {
+  BookOpen,
+  CheckSquare,
+  Flag,
+  Layers,
+  Search,
+  Target,
+  Timer,
+  TrendingUp,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Loading } from "../daily/Loading";
 import { formatDay } from "../journeys/format";
 import { useJourneys } from "../journeys/queries";
+import { Empty, IconButton } from "../ui/bits";
 import { describe, useTimeline } from "./queries";
 
 const KINDS = [
-  { id: "journal", label: "Journal" },
-  { id: "focus", label: "Focus" },
-  { id: "progress", label: "Progress" },
-  { id: "task", label: "Tasks" },
-  { id: "milestone", label: "Milestones" },
-  { id: "journey", label: "Journeys and ideas" },
+  { id: "", label: "Everything", icon: Layers },
+  { id: "journal", label: "Journal", icon: BookOpen },
+  { id: "focus", label: "Focus", icon: Timer },
+  { id: "progress", label: "Progress", icon: TrendingUp },
+  { id: "task", label: "Tasks", icon: CheckSquare },
+  { id: "milestone", label: "Milestones", icon: Flag },
+  { id: "journey", label: "Journeys and ideas", icon: Target },
 ];
 
 export function TimelinePage() {
@@ -44,33 +56,20 @@ export function TimelinePage() {
 
   return (
     <>
-      <h1 className="mb-4 font-semibold text-xl">Timeline</h1>
-      <div className="mb-4 flex flex-wrap gap-2">
+      <h1 className="sr-only">Timeline</h1>
+      <div className="mb-3 flex gap-2">
         <Input
           type="search"
           aria-label="Search"
-          placeholder="Search everything you have recorded"
-          className="min-w-60 flex-1"
+          placeholder="Search"
+          className="min-w-60 flex-1 rounded-full"
           maxLength={200}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
         />
         <Select
-          aria-label="Kind"
-          className="w-44"
-          value={type}
-          onChange={(event) => setType(event.target.value)}
-        >
-          <option value="">Everything</option>
-          {KINDS.map((kind) => (
-            <option key={kind.id} value={kind.id}>
-              {kind.label}
-            </option>
-          ))}
-        </Select>
-        <Select
           aria-label="Journey"
-          className="w-44"
+          className="w-44 rounded-full"
           value={journeyId}
           onChange={(event) => setJourneyId(event.target.value)}
         >
@@ -82,31 +81,54 @@ export function TimelinePage() {
           ))}
         </Select>
       </div>
+      <div className="mb-5 flex gap-2">
+        {KINDS.map(({ id, label, icon: Icon }) => (
+          <IconButton
+            key={label}
+            variant={type === id ? "primary" : "secondary"}
+            aria-pressed={type === id}
+            label={label}
+            onClick={() => setType(id)}
+          >
+            <Icon />
+          </IconButton>
+        ))}
+      </div>
       <Loading query={timeline} />
       {timeline.data && (
         <div className="flex flex-col gap-5">
-          {days.length === 0 && <p className="text-muted">Nothing matches.</p>}
+          {days.length === 0 && <Empty icon={Search} title="Nothing matches" />}
           {days.map((day) => (
             <section key={day.date} aria-label={formatDay(day.date)}>
-              <h2 className="mb-1 font-semibold">{formatDay(day.date)}</h2>
-              <ul className="flex flex-col divide-y divide-border">
-                {day.items.map((item) => (
-                  <li key={`${item.kind} ${item.id}`} className="flex gap-3 py-2">
-                    <span className="w-16 shrink-0 text-muted text-xs tabular-nums">
-                      {new Date(item.at).toLocaleTimeString(undefined, {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-3 select-text">{describe(item)}</p>
-                      {item.detail && (
-                        <p className="line-clamp-2 select-text text-muted text-xs">{item.detail}</p>
-                      )}
-                    </div>
-                    <Where item={item} />
-                  </li>
-                ))}
+              <h2 className="mb-2 font-semibold text-muted text-xs uppercase tracking-wide">
+                {formatDay(day.date)}
+              </h2>
+              <ul className="tile rise divide-y divide-border px-4">
+                {day.items.map((item) => {
+                  const Icon = KINDS.find((kind) => kind.id === item.kind)?.icon ?? Target;
+                  return (
+                    <li key={`${item.kind} ${item.id}`} className="flex items-center gap-3 py-2.5">
+                      <span
+                        title={new Date(item.at).toLocaleTimeString(undefined, {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                        className="grid size-8 shrink-0 place-items-center rounded-full bg-sunken text-primary"
+                      >
+                        <Icon aria-hidden className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 select-text">{describe(item)}</p>
+                        {item.detail && (
+                          <p className="line-clamp-1 select-text text-muted text-xs">
+                            {item.detail}
+                          </p>
+                        )}
+                      </div>
+                      <Where item={item} />
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}

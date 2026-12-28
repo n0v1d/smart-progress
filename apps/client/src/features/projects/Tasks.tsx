@@ -22,9 +22,7 @@ function TaskTree({ journey, tasks }: { journey: Journey; tasks: Task[] }) {
   const top = tasks.filter((task) => !task.parent_id);
   return (
     <div className="flex flex-col gap-2">
-      {tasks.length === 0 && (
-        <p className="text-muted">Break the work into steps and tick them off.</p>
-      )}
+      {tasks.length === 0 && <p className="text-muted">No tasks yet.</p>}
       <ul className="flex flex-col gap-1">
         {top.map((task) => (
           <li key={task.id}>

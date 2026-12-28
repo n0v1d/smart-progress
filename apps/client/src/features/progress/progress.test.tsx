@@ -78,6 +78,7 @@ async function open() {
     </QueryClientProvider>,
   );
   const actor = userEvent.setup();
+  await actor.click(await screen.findByRole("link", { name: "Insights" }));
   await actor.click(await screen.findByRole("link", { name: "Achievements" }));
   return { actor, writes };
 }
@@ -92,6 +93,7 @@ describe("achievements", () => {
     expect(await screen.findByText("Level 3", { selector: "span.text-2xl" })).toBeTruthy();
     expect(screen.getByText("250 XP to level 4")).toBeTruthy();
     expect(screen.getByText("12 of 30")).toBeTruthy();
+    await actor.click(screen.getByRole("tab", { name: "Rewards" }));
     const [cheap, dear] = screen.getAllByRole("button", { name: "Claim" });
     expect(dear?.hasAttribute("disabled")).toBe(true);
     await actor.click(cheap as HTMLElement);

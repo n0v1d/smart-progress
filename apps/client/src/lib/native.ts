@@ -97,3 +97,16 @@ export const syncResolve = (id: string, action: "retry" | "discard" | "overwrite
   invoke<void>("sync_resolve", { id, action });
 
 export const syncNow = () => invoke<void>("sync_now");
+
+export interface DesktopSettings {
+  closeToTray: boolean;
+  launchAtStartup: boolean;
+  quickShortcut: boolean;
+}
+
+export const takeLink = () => invoke<string | null>("take_link");
+
+export const desktopSettings = () => invoke<DesktopSettings | null>("get_desktop_settings");
+
+export const saveDesktopSettings = (settings: DesktopSettings) =>
+  invoke<void>("set_desktop_settings", { settings });

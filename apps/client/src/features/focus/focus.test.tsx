@@ -128,6 +128,7 @@ async function open(section: string, current: () => object | null) {
     </QueryClientProvider>,
   );
   const ui = userEvent.setup();
+  if (section === "Timeline") await ui.click(await screen.findByRole("link", { name: "Insights" }));
   await ui.click(await screen.findByRole("link", { name: section }));
   return { writes, reads, tray, ui };
 }

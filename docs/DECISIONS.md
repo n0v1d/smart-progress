@@ -162,3 +162,23 @@ The required stack is unchanged.
 - A check every 10 seconds instead of a WebSocket. It works through any proxy and needs no new library.
 - Only work that is safe to delay is queued. Creating or editing journeys, settings and rewards need the server.
 - Offline previews leave streaks alone rather than guess them.
+
+## 15. Decisions made while building M10
+
+| Decision | Why |
+| --- | --- |
+| Emerald theme, three more palettes | The owner found the blue-violet purplish. A palette is a choice of this computer, like light or dark. |
+| Icon rail; names on hover | Less text and more room. Every icon keeps a real label for screen readers. |
+| Insights and Settings group screens behind tabs | Six places in the rail instead of fourteen. |
+| Closing hides the window on macOS, quits on Windows, by default | What each system normally does. Both can be changed. |
+| The system, not our file, says whether the app starts at login | The user can change it outside the app. |
+| `momentum://` links only open screens | Any web page can make a link, so a link must not change anything. |
+| The page asks Rust for a link's destination | Nothing from outside is put into a script run in the page. |
+| The global shortcut is off until turned on | It takes keys away from every other program. |
+| No sidebar translucency | It needs a private macOS API and lowers contrast. Optional in the brief. |
+| Updates are designed but not switched on | An updater without signing keys and a release server would be unsafe or pretend. See below. |
+
+### Updates, when releases exist
+
+Use Tauri's updater plugin. Releases are built by CI, signed with a private key held only in CI secrets, and listed in a manifest fetched over HTTPS. The app carries the public key and refuses anything not signed by it. The user is asked before installing. Nothing of this is in the app yet.
+
