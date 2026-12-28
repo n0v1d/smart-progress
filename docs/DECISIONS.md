@@ -85,3 +85,12 @@ The required stack is unchanged.
 - Rust pinned to 1.100.1 instead of 1.101.0, which had no Docker image yet.
 - `/meta` gained a `service` field so the app can tell it reached Momentum.
 - The API has no Swagger UI page; the schema is served at `/api/openapi.json`.
+
+## 7. Changes made while building M2
+
+- A small in-memory rate limiter replaces `tower_governor`: it also has to count per account.
+- Argon2 settings are fixed rather than read from the environment.
+- Preferences are typed columns instead of a `settings` JSON value.
+- `users.change_counter` waits for M3, when there is something to sync.
+- `momentum-server reset-password <email>` prints a temporary password, so nothing secret is typed into a terminal.
+- A device signed out elsewhere notices within 15 seconds.

@@ -1,8 +1,8 @@
 import { Button } from "@momentum/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { SessionGate } from "./features/auth/SessionGate";
 import { ConnectScreen } from "./features/connection/ConnectScreen";
-import { ServerScreen } from "./features/connection/ServerScreen";
 import { errorFrom, getServerConfig, type ServerConfig } from "./lib/native";
 
 const CONFIG_KEY = ["server-config"];
@@ -40,7 +40,7 @@ export function App() {
   }
 
   return (
-    <ServerScreen
+    <SessionGate
       config={current}
       onDisconnected={() => {
         setPrevious(current);

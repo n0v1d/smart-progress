@@ -15,6 +15,9 @@ pub struct ServerConfig {
     /// Identifies the installation, so a different server at the same address is noticed.
     pub instance_id: String,
     pub allow_insecure: bool,
+    /// The id the server gave this device, so signing in again does not add another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device_id: Option<String>,
 }
 
 pub struct ConfigStore {
@@ -78,6 +81,7 @@ mod tests {
             url: "https://momentum.example.com".into(),
             instance_id: "abc".into(),
             allow_insecure: false,
+            device_id: Some("device".into()),
         };
 
         ConfigStore::load(directory.clone())

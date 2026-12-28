@@ -14,8 +14,9 @@
   --danger: #c62f3b;
 }
 
+/* The system setting applies unless the user picked a theme. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #141517;
     --surface: #1b1d20;
     --sunken: #101113;
@@ -28,6 +29,25 @@
     --warning: #e5a23d;
     --danger: #f2707a;
   }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141517;
+  --surface: #1b1d20;
+  --sunken: #101113;
+  --border: #2a2d31;
+  --text: #ecedee;
+  --muted: #9ba0a8;
+  --primary: #7c8cff;
+  --on-primary: #101113;
+  --success: #4cc38a;
+  --warning: #e5a23d;
+  --danger: #f2707a;
 }
 
 @theme inline {

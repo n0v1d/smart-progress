@@ -3,6 +3,7 @@ mod config_store;
 mod http;
 mod platform;
 mod server_url;
+mod session;
 
 use tauri::Manager;
 
@@ -17,6 +18,7 @@ pub fn run() {
             let directory = app.path().app_config_dir()?;
             app.manage(config_store::ConfigStore::load(directory));
             app.manage(http::Api::new()?);
+            app.manage(session::Session::new(platform::credential_store()));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -25,6 +27,10 @@ pub fn run() {
             commands::save_server,
             commands::forget_server,
             commands::api_request,
+            commands::auth_status,
+            commands::sign_in,
+            commands::create_account,
+            commands::sign_out,
         ])
         .run(tauri::generate_context!());
 

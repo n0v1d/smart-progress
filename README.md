@@ -3,8 +3,8 @@
 A self-hosted desktop app for finishing what you start: courses, books, projects and habits.
 Tauri v2 and React on the desktop, Rust (Axum) and PostgreSQL on your own server.
 
-**Status: M1 (foundation).** The app connects to your server and shows whether it is reachable.
-There are no accounts or journeys yet. See [the roadmap](docs/ROADMAP.md) and
+**Status: M2 (accounts).** You can create your account, sign in, set preferences and manage signed-in
+devices. There are no journeys yet. See [the roadmap](docs/ROADMAP.md) and
 [progress report](docs/PROGRESS.md).
 
 ## Run the server
@@ -15,7 +15,8 @@ Needs Docker with Compose.
 cp .env.example .env
 ```
 
-Set `POSTGRES_PASSWORD` in `.env` (`openssl rand -hex 32` makes a good one), then:
+Set `POSTGRES_PASSWORD` and `BOOTSTRAP_TOKEN` in `.env` (`openssl rand -hex 32` makes a good value for
+each), then:
 
 ```bash
 docker compose up -d --build
@@ -40,7 +41,14 @@ pnpm install
 pnpm dev
 ```
 
-Enter `http://localhost:8080` as the server address.
+Enter `http://localhost:8080` as the server address. On a new server the app asks for the setup code,
+which is your `BOOTSTRAP_TOKEN`, and creates the administrator.
+
+Forgot the password? This prints a temporary one:
+
+```bash
+docker compose exec server momentum-server reset-password you@example.com
+```
 
 To build an installer for the computer you are on (the output is in `target/release/bundle/`):
 

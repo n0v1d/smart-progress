@@ -3,8 +3,54 @@
 | Milestone | Status |
 | --- | --- |
 | M0 Architecture and planning | approved |
-| M1 Foundation | **built and checked on macOS; Windows awaits CI** |
-| M2 – M12 | not started |
+| M1 Foundation | done: CI passes on macOS (both) and Windows |
+| M2 Accounts and onboarding | **built; awaiting your review** |
+| M3 – M12 | not started |
+
+## M2 report (2026-12-28)
+
+**1. Implemented.** Administrator setup with a setup code, sign-in, optional registration, rotating
+refresh tokens, sign out here or everywhere, password change and server-side reset. Tokens stay in the
+Rust core and the Keychain or Credential Manager. Device list with rename and sign out. App shell,
+preferences (onboarding step 4) and light, dark or system appearance.
+
+**2. Files.** Server: `migrations/0002_accounts.sql`, `routes/{auth,me,devices,validate}.rs`,
+`services/accounts.rs`, `db/{users,sessions}.rs`, `extract.rs`, `security.rs`, `rate_limit.rs`,
+`tests/auth.rs`. Desktop: `session.rs`, `platform/credentials.rs`. UI:
+`features/{auth,settings,shell,connection}`. Packages: `shared-types/src/forms.ts`, `ui` Field and Select.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 7.
+
+**4. How it works.** The UI asks the core to sign in. The core checks the server is the same
+installation, sends the password, keeps the tokens and returns only the user. Later requests go through
+the core, which adds the access token and refreshes it when needed.
+
+**5. Run locally.** [README](../README.md). The server now needs `BOOTSTRAP_TOKEN` for the first account.
+
+**6. Manual test.** Create the administrator, set preferences, quit and reopen: still signed in.
+Sign in from a second computer, sign it out from **Devices**: within 15 seconds it returns to sign-in.
+
+**7. Test results (macOS 27, Apple Silicon).**
+
+| Check | Result |
+| --- | --- |
+| Rust tests (domain 7, server 35, desktop core 20) | 62 passed |
+| Desktop core against a real server, and the real Keychain | 2 passed |
+| UI tests | 14 passed |
+| Clippy, rustfmt, Biome, TypeScript | clean |
+| Docker image build and Compose start (arm64) | healthy |
+| Real app: connect and reach the create-administrator screen | passed |
+| Preferences, Account and Devices screens, light theme, stand-in data in a browser | looked right |
+| Real app: create account, restart, still signed in, revoke a device | **not done by hand** |
+| CI for M2, including its Windows code | **not run** |
+
+**8. Limitations.** Rate limits reset when the server restarts, and ten wrong guesses block that
+account's sign-in for 15 minutes even for you. Working days and the active limit are saved but used
+from M3. No keyboard shortcuts yet. An unsigned rebuild may make macOS ask for Keychain access.
+
+**9. Concepts to learn.** [LEARNING.md](LEARNING.md).
+
+**10. Next.** Your review, then M3: journeys and progress.
 
 ## M1 report (2026-12-28)
 
@@ -37,7 +83,7 @@ use it. Stop the server: the app shows Offline. Start it: Connected. Quit and re
 | Docker image build and Compose start (arm64) | healthy |
 | Release `.app` and `.dmg` | built |
 | Manual test above, plus second-launch blocking | passed |
-| CI workflow, Windows, Intel Mac, amd64 image | **not run** |
+| CI workflow (web, server, contract, Docker on amd64, macOS both, Windows), run later | all passed |
 
 **8. Limitations.** No accounts or journeys. Nginx examples and backup scripts arrive in M4.
 Installers are not notarised. Only the dark theme was checked by eye. The unencrypted-connection

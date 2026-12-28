@@ -1,6 +1,6 @@
 # Momentum — Homelab Deployment Plan
 
-**Mostly a plan.** `docker-compose.yml`, the Dockerfile and `.env.example` exist (M1); today the server reads only `POSTGRES_PASSWORD`, `MOMENTUM_PORT`, `LOG_FORMAT` and `RUST_LOG` through Compose. Nginx examples, uploads and backups come later. Nothing is deployed to your homelab without your explicit instruction.
+**Mostly a plan.** `docker-compose.yml`, the Dockerfile and `.env.example` exist. Through Compose the server reads `POSTGRES_PASSWORD`, `BOOTSTRAP_TOKEN`, `REGISTRATION_ENABLED`, `TRUSTED_PROXIES`, `MOMENTUM_PORT`, `LOG_FORMAT` and `RUST_LOG`. Nginx examples, uploads and backups come later. Nothing is deployed to your homelab without your explicit instruction.
 
 ## 1. Request path
 
@@ -33,7 +33,7 @@ Choose one:
 | `PUBLIC_URL`                        | external address                                 |
 | `BIND_ADDRESS`                      | default `0.0.0.0:8080`                           |
 | `TRUSTED_PROXIES`                   | networks whose forwarded-IP headers are believed |
-| `ALLOW_REGISTRATION`                | default `false`                                  |
+| `REGISTRATION_ENABLED`              | default `false`                                  |
 | `MAX_UPLOAD_MB`                     | default `25`                                     |
 | `UPLOAD_DIR`                        | default `/data/uploads`                          |
 | `DEFAULT_TIMEZONE`                  | default `Asia/Kolkata`                           |
@@ -69,6 +69,14 @@ The example files will cover:
 - **Copy them off the homelab** (another disk or machine). A backup on the same disk is not a backup.
 - Restore: stop `server`, restore into an empty database with `pg_restore`, restore uploads, start, check `/health/ready`.
 - Restore is rehearsed in M11; an untested backup is not trusted.
+
+## Forgotten password
+
+There is no email. On the server, this prints a temporary password and signs every device out:
+
+```bash
+docker compose exec server momentum-server reset-password you@example.com
+```
 
 ## 7. Upgrades
 
