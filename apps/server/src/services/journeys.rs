@@ -9,7 +9,7 @@ use momentum_domain::{
     progress,
     schedule::{Mode, Plan},
     status::Status,
-    streaks::Unit,
+    streaks::{self, Unit},
     tracking::Method,
 };
 use rust_decimal::{Decimal, prelude::ToPrimitive};
@@ -58,6 +58,8 @@ pub struct Journey {
     pub metric: Metric,
     pub other_metrics: Vec<Metric>,
     pub schedule: Option<Schedule>,
+    /// Set while `schedule` is a change that has not started yet.
+    pub schedule_from: Option<NaiveDate>,
     pub today: Today,
     /// Empty without a daily plan.
     pub streak: Option<Streak>,
@@ -406,6 +408,11 @@ pub async fn views(
                     })
                     .collect(),
             );
+            journey.schedule_from = judged
+                .versions
+                .last()
+                .map(|v| v.from)
+                .filter(|&from| from > judgement.today);
             journey.streak = judged.streak.map(|s| Streak {
                 current: s.streak.current,
                 best: s.streak.best,
@@ -474,6 +481,7 @@ fn view(
         metric,
         other_metrics,
         schedule,
+        schedule_from: None,
         today,
         streak: None,
         week: None,
@@ -637,7 +645,8 @@ pub async fn update(
     replace_links(&mut write, id, &details.links).await?;
     let wanted = details.plan.as_ref().map(schedule_view);
     if json!(wanted) != json!(current.schedule) {
-        save_plan(&mut write, id, details.plan.as_ref(), date).await?;
+        let from = plan_starts(&mut write, &current, date).await?;
+        save_plan(&mut write, id, details.plan.as_ref(), from).await?;
     }
     settle_completion(&mut write, id).await?;
 
@@ -698,7 +707,7 @@ pub async fn transition(
     .await?;
 
     let date = today(&mut write.tx, user_id).await?;
-    change_state(&mut write, id, next, date).await?;
+    change_state(&mut write, id, next, date, true).await?;
 
     let journey = one(&mut write.tx, user_id, id).await?;
     write.finish(StatusCode::OK, &journey).await
@@ -764,7 +773,20 @@ pub async fn settle_completion(write: &mut Write<'_>, id: Uuid) -> Result<(), Ap
     .bind(write.seq)
     .execute(&mut *write.tx)
     .await?;
-    change_state(write, id, next, judgement.today).await
+    // Undoing a completion at once takes it back as if it had not happened.
+    if next == Status::Active {
+        sqlx::query(
+            "DELETE FROM journey_pauses
+             WHERE user_id = $1 AND journey_id = $2 AND to_date IS NULL
+               AND reason = 'ended' AND from_date >= $3",
+        )
+        .bind(user_id)
+        .bind(id)
+        .bind(judgement.today.pred_opt())
+        .execute(&mut *write.tx)
+        .await?;
+    }
+    change_state(write, id, next, judgement.today, false).await
 }
 
 /// Completes journeys that reached their target before the server did that
@@ -808,13 +830,29 @@ pub async fn check_active_limit(write: &mut Write<'_>) -> Result<(), ApiError> {
 }
 
 /// Closes the span of the state being left and opens one for the new state.
+/// What the user does by hand takes effect tomorrow, so that it cannot undo
+/// today; a journey already off stays off.
 pub async fn change_state(
     write: &mut Write<'_>,
     id: Uuid,
     next: Status,
     date: NaiveDate,
+    by_hand: bool,
 ) -> Result<(), ApiError> {
     let user_id = write.user_id;
+    let off_since: Option<NaiveDate> = sqlx::query_scalar(
+        "SELECT from_date FROM journey_pauses
+         WHERE user_id = $1 AND journey_id = $2 AND to_date IS NULL",
+    )
+    .bind(user_id)
+    .bind(id)
+    .fetch_optional(&mut *write.tx)
+    .await?;
+    let from = match off_since {
+        Some(started) if started <= date => date,
+        _ if by_hand => date.checked_add_days(Days::new(1)).unwrap_or(date),
+        _ => date,
+    };
     // The day it starts again belongs to the new state.
     let yesterday = date.checked_sub_days(Days::new(1)).unwrap_or(date);
     sqlx::query(
@@ -835,7 +873,7 @@ pub async fn change_state(
     .bind(id)
     .execute(&mut *write.tx)
     .await?;
-    open_span(write, id, next, date).await
+    open_span(write, id, next, from).await
 }
 
 /// Records that the journey's days do not count while in this state.
@@ -852,8 +890,9 @@ pub(crate) async fn open_span(
         Status::Idea | Status::Planned => "not_started",
     };
     sqlx::query(
-        "INSERT INTO journey_pauses (user_id, journey_id, from_date, reason, change_seq)
-         VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO journey_pauses
+             (user_id, journey_id, from_date, reason, change_seq, restarts)
+         VALUES ($1, $2, $3, $4, $5, $4 <> 'not_started')",
     )
     .bind(write.user_id)
     .bind(journey_id)
@@ -1049,13 +1088,47 @@ pub(crate) async fn replace_links(
     Ok(())
 }
 
-/// Applies from today. Earlier days keep the plan they had.
+/// When a change to the plan may count: not while the day, or the week for
+/// "N times a week", is still open.
+async fn plan_starts(
+    write: &mut Write<'_>,
+    journey: &Journey,
+    today: NaiveDate,
+) -> Result<NaiveDate, ApiError> {
+    if journey.start_date >= today {
+        return Ok(today);
+    }
+    if let Some(week) = &journey.week {
+        if week.done >= week.needed {
+            return Ok(today);
+        }
+        let week_start = users::get(&mut *write.tx, write.user_id).await?.week_start;
+        let this_week = streaks::week_of(today, u32::try_from(week_start).unwrap_or(1));
+        return Ok(this_week.checked_add_days(Days::new(7)).unwrap_or(today));
+    }
+    let open = journey.today.status == "pending";
+    Ok(today
+        .checked_add_days(Days::new(open.into()))
+        .unwrap_or(today))
+}
+
+/// Applies from the day given. Earlier days keep the plan they had, and a
+/// change still waiting for a later day is replaced.
 pub(crate) async fn save_plan(
     write: &mut Write<'_>,
     journey_id: Uuid,
     plan: Option<&Plan>,
     today: NaiveDate,
 ) -> Result<(), ApiError> {
+    sqlx::query(
+        "DELETE FROM schedule_versions
+         WHERE user_id = $1 AND journey_id = $2 AND effective_from > $3",
+    )
+    .bind(write.user_id)
+    .bind(journey_id)
+    .bind(today)
+    .execute(&mut *write.tx)
+    .await?;
     let (mode, weekdays, times) = match plan.map(|p| p.mode) {
         Some(Mode::Weekdays(days)) => ("weekdays", Some(i16::from(days)), None),
         Some(Mode::TimesPerWeek(times)) => ("times_per_week", None, Some(i16::from(times))),

@@ -24,7 +24,7 @@ import { JourneyForm } from "./JourneyForm";
 import { LeftOff } from "./LeftOff";
 import { LogForm } from "./LogForm";
 import { OtherMeasures } from "./OtherMeasures";
-import { canQuickAdd, QuickAdd } from "./QuickAdd";
+import { canQuickAdd, QuickAdd, stillOpen } from "./QuickAdd";
 import { useJourney, useRefresh, useReload } from "./queries";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -219,16 +219,29 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
       )}
       {journey.links.length > 0 && <Links links={journey.links} />}
       <div className="flex flex-wrap items-center gap-2">
-        {journey.next_statuses.map((to) => (
-          <Button
-            key={to}
-            variant="secondary"
-            disabled={move.isPending}
-            onClick={() => move.mutate(to)}
-          >
-            {actionLabel(journey.status, to)}
-          </Button>
-        ))}
+        {journey.next_statuses.map((to) =>
+          open && to !== "active" && journey.streak && journey.streak.current > 0 ? (
+            <ConfirmButton
+              key={to}
+              label={actionLabel(journey.status, to)}
+              title={`${actionLabel(journey.status, to)}?`}
+              detail={streakWarning(journey)}
+              confirmLabel={actionLabel(journey.status, to)}
+              busy={move.isPending}
+              error={move.error}
+              onConfirm={() => move.mutate(to)}
+            />
+          ) : (
+            <Button
+              key={to}
+              variant="secondary"
+              disabled={move.isPending}
+              onClick={() => move.mutate(to)}
+            >
+              {actionLabel(journey.status, to)}
+            </Button>
+          ),
+        )}
         <ConfirmButton
           variant="ghost"
           label="Delete"
@@ -307,12 +320,17 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
           </div>
         </div>
 
-        {journey.status === "active" && metric.method !== "milestones" && (
+        {stillOpen(journey) && metric.method !== "milestones" && (
           <p className="flex items-center gap-2 tabular-nums">
             <Sun className="size-4 text-primary" />
             {today.scheduled && today.full_target && today.min_target
               ? `Today: ${formatDone(today.credit, today.full_target, metric)} (minimum ${shortAmount(today.min_target, metric)})`
               : `Nothing planned today. Done today: ${formatAmount(today.credit, metric)}`}
+          </p>
+        )}
+        {journey.schedule_from && (
+          <p className="text-muted text-xs">
+            The new daily plan starts {formatDay(journey.schedule_from)}.
           </p>
         )}
         {next && (
@@ -321,7 +339,9 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
             <span className="select-text">{next}</span>
           </p>
         )}
-        {open && metric.kinds.length > 0 && <LogForm journey={journey} metric={metric} />}
+        {(open || today.status === "pending") && metric.kinds.length > 0 && (
+          <LogForm journey={journey} metric={metric} />
+        )}
       </header>
 
       <Section title="Activity">
@@ -339,6 +359,19 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
       />
     </div>
   );
+}
+
+/** What leaving a journey behind costs. */
+function streakWarning({ streak, today }: Journey) {
+  if (!streak) return "";
+  const unit = streak.unit === "weeks" ? "week" : "day";
+  return [
+    today.status === "pending" ? "Today still counts." : "",
+    `Away for a whole day, your ${streak.current}-${unit} streak starts again from zero.`,
+    "To keep it, take days off on the Today screen instead.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function Tag({ children }: { children: ReactNode }) {

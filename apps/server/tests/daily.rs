@@ -252,18 +252,104 @@ async fn a_session_can_be_moved_and_moved_back(pool: PgPool) {
     assert_eq!(view["upcoming"][0]["kind"], "extra");
     assert_eq!(view["upcoming"][0]["moved_from"], today.to_string());
 
-    // Moving it again keeps where it came from; back there undoes it all.
+    // A session moves once; back where it came from undoes that.
     let later = today + Days::new(2);
-    assert_eq!(move_it(tomorrow, later).await.0, StatusCode::NO_CONTENT);
-    let (_, view) = user.get("/api/v1/today").await;
-    assert_eq!(view["upcoming"][0]["moved_from"], today.to_string());
-    assert_eq!(move_it(later, today).await.0, StatusCode::NO_CONTENT);
+    let (status, answer) = move_it(tomorrow, later).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
+    assert_eq!(move_it(tomorrow, today).await.0, StatusCode::NO_CONTENT);
     let (_, view) = user.get("/api/v1/today").await;
     assert_eq!(view["upcoming"], json!([]));
     assert_eq!(view["planned"], 1);
 
     let (status, _) = move_it(tomorrow, later).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "nothing that day");
+}
+
+async fn change(user: &User<'_>, journey: &Value, to: &str) -> Value {
+    let body = json!({ "to": to, "base_revision": show(user, journey).await["revision"] });
+    let (status, answer) = user
+        .post(&format!("{}/transitions", path(journey)), body)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    answer
+}
+
+#[sqlx::test]
+async fn pausing_cannot_skip_today_and_a_day_away_ends_the_streak(pool: PgPool) {
+    let app = server(&pool);
+    let user = owner(&app).await;
+    let journey = user.create(planned("Videos", "1", "1", 127)).await;
+    let today = date(&user).await;
+    backdate(&pool, &journey, 3).await;
+    for ago in [3, 2] {
+        done_earlier(&user, &journey, today - Days::new(ago)).await;
+    }
+
+    // Today is still asked for, and the pause starts tomorrow.
+    let paused = change(&user, &journey, "paused").await;
+    assert_eq!(paused["today"]["status"], "pending", "{paused}");
+    let from: NaiveDate = sqlx::query_scalar("SELECT from_date FROM journey_pauses")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(from, today + Days::new(1));
+    // Taken back at once, nothing is left of it.
+    change(&user, &journey, "active").await;
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM journey_pauses")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+
+    // As if paused yesterday morning and resumed now.
+    change(&user, &journey, "paused").await;
+    sqlx::query("UPDATE journey_pauses SET from_date = $1")
+        .bind(today - Days::new(1))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let resumed = change(&user, &journey, "active").await;
+    assert_eq!(resumed["streak"]["current"], 0, "{resumed}");
+    assert_eq!(resumed["streak"]["best"], 2);
+}
+
+#[sqlx::test]
+async fn a_plan_change_waits_for_today_to_be_done(pool: PgPool) {
+    let app = server(&pool);
+    let user = owner(&app).await;
+    let journey = user.create(planned("Videos", "3", "3", 127)).await;
+    let today = date(&user).await;
+    backdate(&pool, &journey, 2).await;
+    let edit = |full: &str| {
+        let body = planned("Videos", full, full, 127);
+        let user = &user;
+        let journey = &journey;
+        async move {
+            let revision = show(user, journey).await["revision"].clone();
+            let body = json!({ "base_revision": revision, "details": body["details"] });
+            let (status, answer) = user
+                .send(
+                    Method::PUT,
+                    &path(journey),
+                    Some(Uuid::now_v7()),
+                    Some(&body),
+                )
+                .await;
+            assert_eq!(status, StatusCode::OK, "{answer}");
+            answer
+        }
+    };
+
+    let easier = edit("1").await;
+    assert_eq!(easier["today"]["full_target"], "3", "{easier}");
+    assert_eq!(easier["schedule"]["full_target"], "1");
+    assert_eq!(easier["schedule_from"], (today + Days::new(1)).to_string());
+
+    // Once today is done, the next change counts at once.
+    user.log(&journey, "add", "3").await;
+    let now = edit("2").await;
+    assert_eq!(now["schedule_from"], Value::Null, "{now}");
+    assert_eq!(now["today"]["full_target"], "2");
 }
 
 #[sqlx::test]

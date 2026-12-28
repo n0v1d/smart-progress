@@ -17,7 +17,7 @@
 
 ## Changes after M10 (2026-12-28)
 
-**1. Implemented.** Several tasks while creating a journey. A journey completes itself when it reaches its target, and never shows more than the target. Freeze medals: one for a journey every 3 days in a row, one for a whole day every 10. A limit of 100 XP a day and a shop of four power-ups in place of your own rewards. One break of up to 4 days a month, extendable from the shop. A slider for logging time. A journey's page now starts with the heatmap, with History (a timeline), Tasks, Plan and Manage below. Only today and yesterday can change. An icon choice for ideas.
+**1. Implemented.** Several tasks while creating a journey. A journey completes itself when it reaches its target, and never shows more than the target. Freeze medals: one for a journey every 3 days in a row, one for a whole day every 10. A limit of 100 XP a day and a shop of four power-ups in place of your own rewards. One break of up to 4 days a month, extendable from the shop. A slider for logging time. A journey's page now starts with the heatmap, with History (a timeline), Tasks, Plan and Manage below. Only today and yesterday can change. An icon choice for ideas. Added next: pausing costs the journey's streak and takes effect tomorrow, a session moves once, and plan changes wait while today is open (migration `0010`).
 
 **2. Files.** Migration `0009_shop_breaks.sql`; `crates/domain/src/{streaks,xp,shop,breaks,progress}.rs`; server services for progress, judging, days off and progression; `features/journeys/`, `features/progress/ShopPage.tsx`, `features/ui/DurationSlider.tsx`, `features/daily/DaysOff.tsx`.
 
@@ -29,12 +29,12 @@
 
 **6. Manual tests to try.** Create a journey with three tasks and tick them all. Drag the time slider. Log for yesterday and remove it. Book five days off (refused). Buy a streak freeze.
 
-**7. Automated results.** 180 Rust tests and 46 UI tests pass on the Mac.
+**7. Automated results.** 186 Rust tests and 47 UI tests pass on the Mac.
 
 **8. Limitations.**
 
 - Upgrading trims points to 100 a day, drops your own rewards, and completes journeys already at their target.
-- Pausing a journey or moving a session still avoids a miss without a freeze.
+- Deleting a journey, or moving its start date later, still removes its missed days from the global streak.
 - Buying and booking days off need the server.
 - Nothing seen running on Windows; CI only builds and tests it.
 

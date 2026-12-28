@@ -4917,6 +4917,14 @@
               }
             ]
           },
+          "schedule_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Set while `schedule` is a change that has not started yet."
+          },
           "start_date": {
             "type": "string",
             "format": "date"

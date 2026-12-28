@@ -203,6 +203,7 @@ The offline code talks to a `Remote` trait. The app gives it the real server; te
 - **A new migration, never an edited one.** `0009` adds tables and leaves the unused columns alone, so a database that ran `0008` upgrades cleanly.
 - **A ledger can say "no".** The daily limit is one more row with a negative amount, so the sum stays the truth and nothing is rewritten.
 - **Earned things can be worked out.** Freezes are not stored: the server replays the days and counts them, so undoing an entry also takes back what it earned.
+- **A new rule should not reach back.** `journey_pauses.restarts` is false on old rows, so streaks already counted stay as they were.
 - **A range input is a slider.** `step={5}` snaps it, and the browser already handles dragging and the arrow keys.
 
 ## Read next

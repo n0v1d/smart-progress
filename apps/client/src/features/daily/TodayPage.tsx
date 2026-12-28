@@ -22,7 +22,7 @@ import { idempotent, useOperationKey } from "../../lib/operation";
 import { accentStyle, ICONS } from "../journeys/catalog";
 import { addDays, formatAmount, formatDone, formatShortDay } from "../journeys/format";
 import { LogForm } from "../journeys/LogForm";
-import { canQuickAdd, QuickAdd } from "../journeys/QuickAdd";
+import { canQuickAdd, QuickAdd, stillOpen } from "../journeys/QuickAdd";
 import { useRefresh } from "../journeys/queries";
 import { tasksKey, useListChange } from "../projects/queries";
 import { Chip, Empty, IconButton, Streak } from "../ui/bits";
@@ -90,6 +90,9 @@ function Plan({ view, shop }: { view: TodayView; shop: boolean }) {
       done={groupOf(item) === "done"}
       minimum={minimum}
       date={view.date}
+      moved={view.upcoming.some(
+        (off) => off.journey_id === item.journey.id && off.from === view.date && !!off.moved_from,
+      )}
       onLogged={remember}
     />
   );
@@ -235,7 +238,10 @@ function describeToday(journey: Journey, minimum: boolean) {
     return Number(today.credit) > 0 ? `${why} · ${formatAmount(today.credit, metric)} done` : why;
   }
   const target = minimum ? today.min_target : today.full_target;
-  return formatDone(today.credit, target ?? "0", metric);
+  const done = formatDone(today.credit, target ?? "0", metric);
+  // Paused or stopped today: that starts tomorrow.
+  const owed = journey.status !== "active" && today.status === "pending";
+  return owed ? `${done} · today still counts` : done;
 }
 
 function Card({
@@ -244,6 +250,7 @@ function Card({
   done,
   minimum,
   date,
+  moved,
   onLogged,
 }: {
   journey: Journey;
@@ -251,6 +258,8 @@ function Card({
   done: boolean;
   minimum: boolean;
   date: string;
+  /** Today's session was already moved here. */
+  moved: boolean;
   onLogged: (journey: Journey, entry: ProgressEntry) => void;
 }) {
   const navigate = useNavigate();
@@ -326,7 +335,7 @@ function Card({
             <Moon />
           </IconButton>
         )}
-        {journey.status === "active" && metric.kinds.length > 0 && (
+        {stillOpen(journey) && metric.kinds.length > 0 && (
           <IconButton
             aria-expanded={panel === "log"}
             label={`Log progress on ${journey.name}`}
@@ -335,7 +344,7 @@ function Card({
             <Pencil />
           </IconButton>
         )}
-        {journey.status === "active" && metric.method === "time" && (
+        {stillOpen(journey) && metric.method === "time" && (
           <IconButton
             variant="primary"
             label={`Focus on ${journey.name}`}
@@ -344,13 +353,13 @@ function Card({
             <Timer />
           </IconButton>
         )}
-        {journey.status === "active" && metric.method === "tasks" && journey.next_task && (
+        {stillOpen(journey) && metric.method === "tasks" && journey.next_task && (
           <TickNext journeyId={journey.id} task={journey.next_task} />
         )}
         {canQuickAdd(journey) && <QuickAdd journey={journey} onLogged={onLogged} />}
       </div>
       {panel === "log" && <LogForm journey={journey} metric={metric} onLogged={onLogged} />}
-      {panel === "skip" && <Skip journey={journey} date={date} />}
+      {panel === "skip" && <Skip journey={journey} date={date} moved={moved} />}
     </li>
   );
 }
@@ -381,7 +390,7 @@ function TickNext({ journeyId, task }: { journeyId: string; task: { id: string; 
 }
 
 /** A planned rest day, or the session moved to another day. */
-function Skip({ journey, date }: { journey: Journey; date: string }) {
+function Skip({ journey, date, moved }: { journey: Journey; date: string; moved: boolean }) {
   const changed = useDaysChanged();
   const operation = useOperationKey();
   const [to, setTo] = useState(addDays(date, 1));
@@ -425,7 +434,8 @@ function Skip({ journey, date }: { journey: Journey; date: string }) {
         <Button variant="secondary" disabled={busy} onClick={() => rest.mutate()}>
           Rest today
         </Button>
-        {journey.schedule?.mode === "weekdays" && (
+        {moved && <span className="text-muted">Moved here once already.</span>}
+        {!moved && journey.status === "active" && journey.schedule?.mode === "weekdays" && (
           <>
             <span className="text-muted">or move it to</span>
             <Input

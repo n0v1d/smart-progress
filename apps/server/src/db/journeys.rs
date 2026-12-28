@@ -55,6 +55,7 @@ pub struct SpanRow {
     pub reason: String,
     pub from_date: NaiveDate,
     pub to_date: Option<NaiveDate>,
+    pub restarts: bool,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -146,7 +147,7 @@ pub async fn spans(
     journey: Option<Uuid>,
 ) -> Result<Vec<SpanRow>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT journey_id, reason, from_date, to_date FROM journey_pauses
+        "SELECT journey_id, reason, from_date, to_date, restarts FROM journey_pauses
          WHERE user_id = $1 AND ($2::uuid IS NULL OR journey_id = $2)",
     )
     .bind(user_id)

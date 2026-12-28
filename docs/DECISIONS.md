@@ -198,5 +198,15 @@ The owner asked for these; the rules are in [CALCULATIONS.md](CALCULATIONS.md).
 | A shop of power-ups replaces your own rewards | Points had no real link to money or things. |
 | One break a month, up to 4 days | Days off without a limit make any streak meaningless. |
 
-**Left open:** pausing a journey and moving a session still avoid a miss without a freeze. Limiting them would be a separate decision.
+Pausing and moving a session still avoided a miss, so these followed:
+
+| Decision | Why |
+| --- | --- |
+| Pausing costs the streak; only days off keep it | One allowance to understand, not two. |
+| Leaving takes effect tomorrow | A pause at 23:00 must not erase the day. |
+| A session moves once | Moving it every evening never missed it. |
+| Plan changes wait while today is open | Lowering the target is not meeting it. |
+| Old pauses keep the old rule | A rule should not take back what was already allowed. |
+
+**Left open:** deleting a journey, or moving its start date later, still removes its missed days from the global streak.
 

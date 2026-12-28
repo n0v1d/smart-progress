@@ -174,11 +174,13 @@ fn week(timeline: &Timeline, start: NaiveDate, days: &[Day], times: u32) -> Week
 
 /// The mode a journey has now, and the day it last changed between the two
 /// kinds of plan. `None` without a daily plan.
-fn current_plan(timeline: &Timeline) -> Option<(Mode, NaiveDate)> {
-    let mode = timeline.versions.last()?.plan?.mode;
+fn current_plan(timeline: &Timeline, today: NaiveDate) -> Option<(Mode, NaiveDate)> {
+    // A change still to come does not count yet.
+    let started = timeline.versions.partition_point(|v| v.from <= today);
+    let versions = &timeline.versions[..started];
+    let mode = versions.last()?.plan?.mode;
     let weekly = matches!(mode, Mode::TimesPerWeek(_));
-    let since = timeline
-        .versions
+    let since = versions
         .iter()
         .rev()
         .take_while(|v| {
@@ -195,30 +197,36 @@ fn weekly(
     timeline: &Timeline,
     days: &[Day],
     since: NaiveDate,
-    times: u32,
+    current: u32,
     week_start: u32,
 ) -> JourneyStreak {
     let first = days.partition_point(|day| day.date < since);
     let this_week = days.last().map(|day| week_of(day.date, week_start));
+    let today = days.last().map(|day| day.date);
+    let mut streak = Streak::default();
     let weeks: Vec<(NaiveDate, Week)> = days[first..]
         .chunk_by(|a, b| week_of(a.date, week_start) == week_of(b.date, week_start))
         .map(|chunk| {
             let start = week_of(chunk[0].date, week_start);
-            (start, week(timeline, start, chunk, times))
+            // Each week keeps the number of times it asked for then.
+            let times = chunk.iter().rev().find_map(|day| match day.mode {
+                Some(Mode::TimesPerWeek(then)) => Some(u32::from(then)),
+                _ => None,
+            });
+            let w = week(timeline, start, chunk, times.unwrap_or(current));
+            if let Some(today) = today
+                && chunk.iter().any(|day| timeline.restarts(day.date, today))
+            {
+                streak.current = 0;
+            }
+            if w.needed > 0 && w.done >= w.needed {
+                streak.add();
+            } else if w.needed > 0 && Some(start) != this_week {
+                streak.current = 0;
+            }
+            (start, w)
         })
         .collect();
-    let streak = run(weeks.iter().map(|&(start, w)| {
-        let result = if w.needed == 0 {
-            Outcome::Neutral
-        } else if w.done >= w.needed {
-            Outcome::Hit
-        } else if Some(start) == this_week {
-            Outcome::Pending
-        } else {
-            Outcome::Miss
-        };
-        (start, result)
-    }));
     JourneyStreak {
         streak,
         unit: Unit::Weeks,
@@ -321,7 +329,7 @@ impl Everything<'_, '_> {
         let plans: Vec<_> = self
             .journeys
             .iter()
-            .map(|(timeline, _)| current_plan(timeline))
+            .map(|(timeline, _)| current_plan(timeline, self.today))
             .collect();
         let mut runs = vec![Guarded::new(STREAK_FREEZE_AFTER); plans.len()];
         let mut global = Guarded::new(DAY_FREEZE_AFTER);
@@ -351,7 +359,7 @@ impl Everything<'_, '_> {
             // Missed, with nothing of its own to protect it.
             let mut open = Vec::new();
             let mut saved = false;
-            for (i, (_, days)) in self.journeys.iter_mut().enumerate() {
+            for (i, (timeline, days)) in self.journeys.iter_mut().enumerate() {
                 let Some((Mode::Weekdays(_), since)) = plans[i] else {
                     continue;
                 };
@@ -362,6 +370,9 @@ impl Everything<'_, '_> {
                     continue;
                 }
                 let run = &mut runs[i];
+                if timeline.restarts(date, self.today) {
+                    run.lose();
+                }
                 match outcome(days[at].status) {
                     Outcome::Hit => run.hit(),
                     Outcome::Miss if !run.at_risk() => run.lose(),

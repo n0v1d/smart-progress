@@ -172,6 +172,8 @@ It contains no password or token. It is **not** encrypted: anyone who can read y
 - `journeys.auto_completed`, so only a journey that finished itself reopens itself.
 - `rewards`, `journeys.size` and `users.freezes_per_month` stay in the database, unused: released migrations are never edited, and dropping data is not worth it.
 
+`0010_pause_restarts.sql` adds `journey_pauses.restarts`: whether a whole day in the span starts the journey's streak again.
+
 ## Built in M8 (`0008_reminders.sql`)
 
 - `reminder_settings`: one row per user, absent until changed (the defaults apply).

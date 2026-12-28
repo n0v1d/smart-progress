@@ -344,7 +344,7 @@ pub async fn start(
     )
     .await?;
     journeys::replace_links(&mut write, id, &details.links).await?;
-    journeys::change_state(&mut write, id, status, date).await?;
+    journeys::change_state(&mut write, id, status, date, true).await?;
     if let Some(plan) = &details.plan {
         journeys::save_plan(&mut write, id, Some(plan), date).await?;
     }

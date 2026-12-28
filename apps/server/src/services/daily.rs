@@ -863,6 +863,12 @@ pub async fn reschedule(
         .iter()
         .find(|e| e.journey_id == Some(journey_id) && e.local_date == from)
         .and_then(|e| e.moved_from);
+    if earlier.is_some_and(|origin| origin != to) {
+        return Err(ApiError::field(
+            "to",
+            "This session has already been moved once. It can only go back.",
+        ));
+    }
     if earlier.is_some() {
         sqlx::query(
             "DELETE FROM day_exceptions

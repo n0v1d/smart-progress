@@ -84,7 +84,8 @@ errors. Repeating a key returns the first answer; reusing it for a different req
 - `/heatmap` answers up to 400 days, 371 when `from` is left out, and lists only days with work or a mark.
 - Days off start today or later. Each booking is a break: one a month, up to 4 days; shop items extend it or add another. See [CALCULATIONS.md](CALCULATIONS.md).
 - Removing days also undoes a session moved **from** one of them.
-- `reschedule` takes `{ "from", "to" }` and works for active plans on set days.
+- `reschedule` takes `{ "from", "to" }` and works for active plans on set days. A session moves once; `to` may then only be the day it came from.
+- Pausing, stopping, archiving or completing by hand takes effect from tomorrow. A plan changed while today (or the week) is open starts later; `schedule_from` on the journey says when.
 - A progress entry may carry `on`, which is today or yesterday. Only for `add`. Entries cannot be edited, and only those of today and yesterday can be removed (`void`). Offline work keeps its own time (`occurred_at`) for up to 7 days.
 
 ### Projects, focus, journal

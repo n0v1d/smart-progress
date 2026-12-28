@@ -294,6 +294,7 @@ pub async fn judge(
                         reason: Inactive::from_name(&s.reason)?,
                         from: s.from_date,
                         to: s.to_date,
+                        restarts: s.restarts,
                     })
                 })
                 .collect(),

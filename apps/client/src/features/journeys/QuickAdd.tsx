@@ -5,8 +5,12 @@ import { api, dataFrom } from "../../lib/api";
 import { idempotent, useOperationKey } from "../../lib/operation";
 import { useRefresh } from "./queries";
 
+/** Work can be done on it: it is running, or today is still owed. */
+export const stillOpen = (journey: Journey) =>
+  journey.status === "active" || journey.today.status === "pending";
+
 export const canQuickAdd = (journey: Journey) =>
-  journey.status === "active" && ["count", "habit"].includes(journey.metric.method);
+  stillOpen(journey) && ["count", "habit"].includes(journey.metric.method);
 
 /** One tap for "I did one more". */
 export function QuickAdd({

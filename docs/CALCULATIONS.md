@@ -109,7 +109,22 @@ The first matching row wins.
 - A day moved away from is `REST`; the day moved to counts as scheduled.
 - A rest, vacation or sick day set on one journey wins over one set for every journey.
 - A day ends at midnight in your timezone. **An unfinished today never breaks a streak.**
-- Pause, rest and vacation can be set for today and the future. Editing past ones is an explicit history edit.
+- Pause, rest and vacation can be set for today and the future. Past ones cannot be changed.
+
+### Stepping away
+
+Pausing means "I'm putting this down". Days off mean "I'll be back". Only days off keep a streak through an absence.
+
+- Pausing, stopping, archiving or marking a journey complete yourself takes effect **from tomorrow**: today is still judged. Doing it and undoing it before a whole day has passed changes nothing.
+- Once a journey has been off for a whole day, **its own streak starts again from zero**, and so do the days counting towards its next freeze. Freezes already held are kept, and so is the best streak. A finished or stopped journey keeps showing its streak until it is started again.
+- The global, perfect and weekly streaks across journeys are not reset.
+- Reaching the target completes a journey from today, and asks nothing more of that day. Undoing that the same or the next day takes it back entirely, as if it had not happened. Extending a journey that has been complete for longer starts its streak again.
+- Pauses made before this rule was added keep the old behaviour.
+
+### Changing the plan or moving a session
+
+- A change to the daily plan counts from tomorrow while today's session is still open, and from today otherwise. For "N times a week", it counts from next week until this week is met. A journey added today can be changed at once.
+- A session can be moved **once**. Moving it back to its day undoes the move.
 
 ### Streak freezes
 

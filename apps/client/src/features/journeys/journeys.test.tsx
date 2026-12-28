@@ -136,7 +136,7 @@ async function start(handle: (sent: Sent) => unknown, journeys: object[] = [jour
     if (sent.path.startsWith("/api/v1/timeline")) return reply({ items: [], more: false });
     if (sent.path.endsWith("/tasks")) return reply({ items: [], journey });
     if (sent.path.endsWith("/milestones")) return reply({ items: [], overall: null, journey });
-    return reply(journey);
+    return reply(journeys[0] ?? journey);
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -282,5 +282,16 @@ describe("journeys", () => {
 
     await vi.waitFor(() => expect(writes[0]?.method).toBe("DELETE"));
     expect(writes[0]?.key).toBeTruthy();
+  });
+
+  it("warns before pausing would end a streak", async () => {
+    const running = { ...journey, streak: { current: 9, best: 9, unit: "days" } };
+    const { writes, ui } = await start(() => reply(running), [running]);
+
+    await ui.click(await screen.findByRole("link", { name: /Video course/ }));
+    await ui.click(await screen.findByRole("tab", { name: "Manage" }));
+    await ui.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByRole("alertdialog").textContent).toContain("9-day streak");
+    expect(writes).toHaveLength(0);
   });
 });

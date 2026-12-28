@@ -68,6 +68,8 @@ pub struct Span {
     pub from: NaiveDate,
     /// The last day of the span. Empty while it is still running.
     pub to: Option<NaiveDate>,
+    /// A whole day in it starts the journey's streak again.
+    pub restarts: bool,
 }
 
 /// The plan from a day onwards. `None` records that it was removed.
@@ -186,6 +188,19 @@ impl Timeline<'_> {
             .iter()
             .find(|span| span.from <= date && span.to.is_none_or(|to| date <= to))
             .map(|span| (span.reason, span.from == date))
+    }
+
+    /// Whether the journey's streak starts again at this day: it was off for
+    /// the whole of it. A finished journey keeps showing its streak until it
+    /// runs again.
+    pub fn restarts(&self, date: NaiveDate, today: NaiveDate) -> bool {
+        date < today
+            && self.spans.iter().any(|s| {
+                s.restarts
+                    && s.from <= date
+                    && s.to.is_none_or(|to| date <= to)
+                    && (s.to.is_some() || s.reason == Inactive::Paused)
+            })
     }
 
     /// The overall target as it stood on a day.

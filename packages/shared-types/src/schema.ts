@@ -1542,6 +1542,11 @@ export interface components {
             /** Format: int64 */
             revision: number;
             schedule?: components["schemas"]["Schedule"] | null;
+            /**
+             * Format: date
+             * @description Set while `schedule` is a change that has not started yet.
+             */
+            schedule_from?: string | null;
             /** Format: date */
             start_date: string;
             /** @description `idea`, `planned`, `active`, `paused`, `completed`, `archived` or `discontinued`. */

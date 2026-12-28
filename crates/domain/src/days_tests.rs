@@ -64,7 +64,15 @@ impl Journey {
             reason,
             from: march(from),
             to: to.map(march),
+            restarts: false,
         });
+        self
+    }
+
+    /// Off in a way that costs the streak.
+    fn off(mut self, reason: Inactive, from: u32, to: Option<u32>) -> Self {
+        self = self.span(reason, from, to);
+        self.spans.last_mut().unwrap().restarts = true;
         self
     }
 
@@ -426,4 +434,56 @@ fn adding_work_later_never_creates_missed_days() {
             Pending
         ]
     );
+}
+
+#[test]
+fn a_whole_day_away_starts_the_streak_again_and_keeps_the_freeze() {
+    let done = [(2, 1), (3, 1), (4, 1), (5, 1)];
+    let journey = || Journey::new(EVERY_DAY, 1, 1, &done);
+
+    // Paused from the 6th and back on the 7th.
+    let (result, _) = journey().off(Inactive::Paused, 6, Some(6)).judged(7, &[]);
+    assert_eq!(result.streak, streak(0, 4));
+    assert_eq!((result.freezes, result.toward_freeze), (1, 0));
+
+    // A pause made before the rule costs nothing.
+    let (result, _) = journey().span(Inactive::Paused, 6, Some(6)).judged(7, &[]);
+    assert_eq!(result.streak.current, 4);
+}
+
+#[test]
+fn the_first_day_away_can_still_be_taken_back() {
+    let done = [(2, 1), (3, 1)];
+    let paused = Journey::new(EVERY_DAY, 1, 1, &done).off(Inactive::Paused, 4, None);
+    assert_eq!(paused.judged(4, &[]).0.streak.current, 2);
+    assert_eq!(paused.judged(5, &[]).0.streak.current, 0);
+
+    // A finished journey shows its streak until it runs again.
+    let ended = Journey::new(EVERY_DAY, 1, 1, &done).off(Inactive::Ended, 4, None);
+    assert_eq!(ended.judged(9, &[]).0.streak.current, 2);
+}
+
+#[test]
+fn a_day_away_starts_the_weeks_again() {
+    let done = [(2, 1), (4, 1), (6, 1), (9, 1), (11, 1), (13, 1)];
+    let journey =
+        Journey::new(Mode::TimesPerWeek(3), 1, 1, &done).off(Inactive::Paused, 17, Some(17));
+    assert_eq!(journey.judged(18, &[]).0.streak, streak(0, 2));
+}
+
+#[test]
+fn a_change_of_plan_still_to_come_does_not_count_yet() {
+    let mut journey = Journey::new(EVERY_DAY, 1, 1, &[(2, 1), (3, 1)]);
+    journey.versions.push(Version {
+        from: march(5),
+        plan: Some(Plan {
+            mode: Mode::TimesPerWeek(1),
+            full_target: d(1),
+            min_target: d(1),
+            weekly_target: None,
+        }),
+    });
+    let (result, _) = journey.judged(4, &[]);
+    assert_eq!(result.unit, Unit::Days);
+    assert_eq!(result.streak.current, 2);
 }
