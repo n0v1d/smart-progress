@@ -6,7 +6,7 @@
 | M1 Foundation | done: CI passes on macOS (both) and Windows |
 | M2 Accounts and onboarding | done: merged, CI passes on macOS (both) and Windows |
 | M3 Journeys and progress | done: CI passes on macOS (both) and Windows |
-| M4 Daily discipline | built and tested on the Mac; not yet deployed |
+| M4 Daily discipline | done: CI passes on macOS (both) and Windows; not yet deployed |
 | M5 – M12 | not started |
 
 ## M4 report (2026-12-28)
