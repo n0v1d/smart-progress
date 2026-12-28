@@ -7,6 +7,10 @@ fn main() {
         "save_server",
         "forget_server",
         "api_request",
+        "auth_status",
+        "sign_in",
+        "create_account",
+        "sign_out",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

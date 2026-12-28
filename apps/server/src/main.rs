@@ -1,14 +1,19 @@
-use std::{net::Ipv4Addr, time::Duration};
+use std::{
+    net::{Ipv4Addr, SocketAddr},
+    time::Duration,
+};
 
 use anyhow::{Context, Result, bail};
-use momentum_server::{AppState, app, config::Config, config::LogFormat, db, openapi_json};
+use momentum_server::{
+    AppState, app, config::Config, config::LogFormat, db, openapi_json, services::accounts,
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
 };
 use tracing_subscriber::{EnvFilter, filter::LevelFilter};
 
-const USAGE: &str = "usage: momentum-server [serve|openapi|healthcheck]";
+const USAGE: &str = "usage: momentum-server [serve|openapi|healthcheck|reset-password <email>]";
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -19,6 +24,10 @@ async fn main() -> Result<()> {
             Ok(())
         }
         Some("healthcheck") => healthcheck().await,
+        Some("reset-password") => {
+            let email = std::env::args().nth(2).context(USAGE)?;
+            reset_password(&email).await
+        }
         Some(other) => bail!("unknown command `{other}`\n{USAGE}"),
     }
 }
@@ -43,10 +52,27 @@ async fn serve() -> Result<()> {
         .with_context(|| format!("could not listen on {}", config.bind_address))?;
     tracing::info!(address = %config.bind_address, version = env!("CARGO_PKG_VERSION"), "listening");
 
-    axum::serve(listener, app(AppState { pool }))
+    let service =
+        app(AppState::new(pool, config.auth)).into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service)
         .with_graceful_shutdown(shutdown_signal())
         .await
         .context("server stopped unexpectedly")
+}
+
+/// Account recovery for whoever runs the server, since there is no email.
+async fn reset_password(email: &str) -> Result<()> {
+    dotenvy::dotenv().ok();
+    let config = Config::from_env()?;
+    let pool = db::connect(&config.database_url)
+        .await
+        .context("could not connect to the database")?;
+    let password = accounts::reset_password(&pool, email)
+        .await?
+        .context("no account has that email")?;
+    println!("Temporary password: {password}");
+    println!("Every device was signed out. Sign in and change the password.");
+    Ok(())
 }
 
 fn init_logging(format: LogFormat) {

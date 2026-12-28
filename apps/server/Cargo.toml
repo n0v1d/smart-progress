@@ -8,17 +8,23 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+argon2 = "0.6"
 axum = "0.8.9"
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+chrono-tz = "0.10"
 dotenvy = "0.15"
+getrandom = "0.4"
+ipnet = "2"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "migrate", "macros"] }
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "chrono", "migrate", "macros"] }
 tokio.workspace = true
 tower-http = { version = "0.6", features = ["request-id", "trace", "timeout", "catch-panic"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-utoipa = { version = "6", features = ["uuid"] }
+utoipa = { version = "6", features = ["uuid", "chrono"] }
 utoipa-axum = "0.3"
 uuid.workspace = true
 

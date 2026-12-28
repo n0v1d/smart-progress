@@ -1,12 +1,17 @@
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod extract;
+pub mod rate_limit;
 pub mod routes;
+pub mod security;
+pub mod services;
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use axum::{Json, Router, extract::DefaultBodyLimit, http::StatusCode, routing::get};
 use sqlx::PgPool;
+use tokio::sync::OnceCell;
 use tower_http::{
     catch_panic::CatchPanicLayer,
     request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer},
@@ -16,11 +21,46 @@ use tower_http::{
 use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::error::ApiError;
+use crate::{config::AuthConfig, error::ApiError, rate_limit::RateLimiter};
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub auth: Arc<AuthState>,
+}
+
+impl AppState {
+    pub fn new(pool: PgPool, config: AuthConfig) -> Self {
+        Self {
+            pool,
+            auth: Arc::new(AuthState {
+                config,
+                by_address: RateLimiter::new(30, Duration::from_secs(60)),
+                by_account: RateLimiter::new(10, Duration::from_secs(15 * 60)),
+                decoy: OnceCell::new(),
+            }),
+        }
+    }
+}
+
+/// What sign-in needs besides the database.
+pub struct AuthState {
+    pub config: AuthConfig,
+    /// Attempts per client address.
+    pub by_address: RateLimiter,
+    /// Password attempts per account.
+    pub by_account: RateLimiter,
+    decoy: OnceCell<String>,
+}
+
+impl AuthState {
+    /// A real hash of an unknown password, checked when an email does not exist.
+    pub async fn decoy_hash(&self) -> Result<String, ApiError> {
+        self.decoy
+            .get_or_try_init(|| async { security::hash_password(security::new_token()?).await })
+            .await
+            .cloned()
+    }
 }
 
 #[derive(OpenApi)]
@@ -33,6 +73,16 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::health::live))
         .routes(routes!(routes::health::ready))
         .routes(routes!(routes::meta::meta))
+        .routes(routes!(routes::auth::bootstrap))
+        .routes(routes!(routes::auth::register))
+        .routes(routes!(routes::auth::login))
+        .routes(routes!(routes::auth::refresh))
+        .routes(routes!(routes::auth::logout))
+        .routes(routes!(routes::auth::logout_all))
+        .routes(routes!(routes::me::show, routes::me::update))
+        .routes(routes!(routes::me::change_password))
+        .routes(routes!(routes::devices::list))
+        .routes(routes!(routes::devices::rename, routes::devices::revoke))
 }
 
 /// The OpenAPI document as formatted JSON.

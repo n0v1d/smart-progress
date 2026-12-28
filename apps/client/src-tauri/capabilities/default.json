@@ -8,6 +8,11 @@
     "allow-check-server",
     "allow-save-server",
     "allow-forget-server",
-    "allow-api-request"
+    "allow-api-request",
+    "allow-auth-status",
+    "allow-sign-in",
+    "allow-create-account",
+    "allow-sign-out",
+    "core:window:allow-set-theme"
   ]
 }

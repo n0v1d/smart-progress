@@ -1,6 +1,6 @@
 # Momentum — API Design
 
-Proposed endpoints. From M1 the generated OpenAPI document at `/api/openapi.json` is the source of truth.
+Proposed endpoints; system, auth and account ones exist. From M1 the generated OpenAPI document at `/api/openapi.json` is the source of truth.
 
 ## 1. Conventions
 
@@ -104,6 +104,12 @@ The response returns the event **and** the recalculated journey summary, streaks
 Cover images arrive with journeys (M3), so `POST /files` is pulled forward to M3 for images.
 
 `POST /notifications/{id}/claim` lets only one of your devices show a given notification.
+
+Notes on the M2 endpoints:
+
+- Bootstrap takes `setup_code`, the server's `BOOTSTRAP_TOKEN`.
+- Sign-in answers carry `access_token`, `expires_in`, `refresh_token`, `device_id` and `user`. Only the desktop core receives them.
+- They need no `Idempotency-Key`: repeating any of them leaves the same state. Keys arrive with progress writes in M3.
 
 ## 3. Type generation
 

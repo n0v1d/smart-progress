@@ -1,6 +1,6 @@
 # Momentum — Architecture
 
-Status: **approved design; M1 (foundation) is implemented.** Parts marked for later milestones do not exist yet.
+Status: **approved design; M1 (foundation) and M2 (accounts) are implemented.** Parts marked for later milestones do not exist yet.
 Requirements source: [BRIEF.md](BRIEF.md). Deviations and conflicts: [DECISIONS.md](DECISIONS.md).
 
 ## 1. System overview
@@ -137,7 +137,9 @@ Consequences:
 
 Server URL rules: `https` required, except `http` on `localhost` / `127.0.0.1` / `[::1]`, and on private-network addresses only after an explicit "allow insecure connection" toggle.
 
-Compatibility check: `GET /api/v1/meta` returns `{ service, instance_id, server_version, api_version, min_client_version }`. M2 adds `setup_required` and `registration_open`.
+Compatibility check: `GET /api/v1/meta` returns `{ service, instance_id, server_version, api_version, min_client_version, setup_required, registration_open }`.
+
+Before sending a password or refresh token, the core checks that `instance_id` still matches. The stored token is filed under the server address and that id together.
 
 ## 5. Sharing logic without duplication
 
@@ -181,10 +183,10 @@ sequenceDiagram
 ```
 
 - **First user:** `POST /auth/bootstrap` works only while no user exists **and** the request carries `BOOTSTRAP_TOKEN` from the server's `.env`. A stranger who finds your new public URL first cannot claim it.
-- **Passwords:** Argon2id (`m=19456 KiB, t=2, p=1`, tunable by environment variable).
+- **Passwords:** Argon2id (`m=19456 KiB, t=2, p=1`), at most four hashes at once.
 - **Rotation and reuse:** every refresh issues a new token. Reusing an old one revokes the whole session, except that the immediately previous token is accepted for 60 seconds. Without that grace window, one lost response on a bad network logs you out.
 - **Devices:** each session belongs to a device row; list, revoke one, or revoke all.
-- **Rate limits:** per IP and per account on login, bootstrap and refresh. The client IP is read from `CF-Connecting-IP` / `X-Forwarded-For` **only** when the peer is in `TRUSTED_PROXIES`.
+- **Rate limits:** in memory: 30 sign-in requests a minute per address and 10 password attempts per account per 15 minutes. The client IP is read from `CF-Connecting-IP` / `X-Forwarded-For` **only** when the peer is in `TRUSTED_PROXIES`.
 - **Registration:** disabled by default.
 - **Isolation:** every query takes `user_id` from the session, never from the request body. Another user's ID returns `404`.
 

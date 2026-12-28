@@ -76,6 +76,28 @@ The first stage has the whole Rust compiler; the final image keeps only the fini
 `pnpm generate:api` asks the server for its API description and turns it into TypeScript. Rename a
 field in Rust and the TypeScript build fails at every place that used the old name.
 
+## Learned while building M2
+
+### Salted password hashes
+Each password is hashed with its own random salt, so two people with the same password get different
+values. Argon2id is deliberately slow and memory hungry, which makes guessing expensive.
+
+### Why two tokens
+The access token is sent with every request, so it lives only 15 minutes. The refresh token is sent
+rarely and is replaced each time. If an old one shows up again, someone copied it, and the session ends.
+
+### Single flight
+When three requests find the token expired at once, only one may refresh. In `session.rs` a lock makes
+the others wait and then reuse the result.
+
+### Traits for testing
+`SecretStore` is a trait: the app uses the Keychain, tests use a map in memory. The code in between
+cannot tell the difference.
+
+### Extractors
+In Axum, adding `auth: Auth` to a handler's arguments is enough to require sign-in. The user id comes
+from the token, never from what the request claims.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

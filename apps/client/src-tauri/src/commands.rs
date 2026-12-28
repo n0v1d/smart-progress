@@ -1,25 +1,28 @@
 //! The functions the web interface may call.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use tauri::State;
 use url::Url;
 
 use crate::{
     config_store::{ConfigStore, ServerConfig},
-    http::{Api, ApiRequest, ApiResponse, HttpError, Meta},
+    http::{self, Api, ApiRequest, ApiResponse, HttpError, Meta},
+    platform,
     server_url::{self, UrlError},
+    session::{Session, Status},
 };
 
 #[derive(Debug, Serialize)]
 pub struct CommandError {
-    code: &'static str,
+    code: String,
     message: String,
 }
 
 impl CommandError {
-    fn new(code: &'static str, message: impl ToString) -> Self {
+    fn new(code: impl Into<String>, message: impl ToString) -> Self {
         Self {
-            code,
+            code: code.into(),
             message: message.to_string(),
         }
     }
@@ -37,7 +40,7 @@ impl From<UrlError> for CommandError {
 
 impl From<HttpError> for CommandError {
     fn from(error: HttpError) -> Self {
-        Self::new(error.code(), error)
+        Self::new(error.code().to_owned(), error)
     }
 }
 
@@ -93,26 +96,137 @@ pub async fn save_server(
         url: checked.url,
         instance_id: checked.meta.instance_id,
         allow_insecure,
+        device_id: None,
     };
     store.set(config.clone())?;
     Ok(config)
 }
 
+/// Signs out before forgetting the server, so no token is left behind.
 #[tauri::command]
-pub fn forget_server(store: State<'_, ConfigStore>) -> Result<(), CommandError> {
+pub async fn forget_server(
+    api: State<'_, Api>,
+    store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
+) -> Result<(), CommandError> {
+    if let Some(config) = store.get() {
+        session.sign_out(&api, &config).await?;
+    }
     Ok(store.clear()?)
+}
+
+fn configured(store: &ConfigStore) -> Result<ServerConfig, CommandError> {
+    store
+        .get()
+        .ok_or_else(|| CommandError::new("not_configured", "No server has been chosen yet."))
+}
+
+#[tauri::command]
+pub async fn auth_status(
+    api: State<'_, Api>,
+    store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
+) -> Result<Status, CommandError> {
+    Ok(session.status(&api, &configured(&store)?).await?)
+}
+
+/// Signs in or creates an account, then remembers which device this is.
+async fn open_session(
+    api: &Api,
+    store: &ConfigStore,
+    session: &Session,
+    endpoint: &str,
+    mut body: Value,
+) -> Result<Value, CommandError> {
+    let mut config = configured(store)?;
+    body["device"] = json!({
+        "id": config.device_id,
+        "name": platform::device_name(),
+        "platform": platform::PLATFORM,
+        "app_version": env!("CARGO_PKG_VERSION"),
+    });
+    let signed_in = session.open(api, &config, endpoint, body).await?;
+    config.device_id = Some(signed_in.device_id);
+    store.set(config)?;
+    Ok(signed_in.user)
+}
+
+#[tauri::command]
+pub async fn sign_in(
+    api: State<'_, Api>,
+    store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
+    email: String,
+    password: String,
+) -> Result<Value, CommandError> {
+    let body = json!({ "email": email, "password": password });
+    open_session(&api, &store, &session, "/api/v1/auth/login", body).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewAccount {
+    email: String,
+    password: String,
+    display_name: String,
+    timezone: Option<String>,
+    /// Present when creating the first account on a new server.
+    setup_code: Option<String>,
+}
+
+#[tauri::command]
+pub async fn create_account(
+    api: State<'_, Api>,
+    store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
+    account: NewAccount,
+) -> Result<Value, CommandError> {
+    let mut body = json!({
+        "email": account.email,
+        "password": account.password,
+        "display_name": account.display_name,
+        "timezone": account.timezone,
+    });
+    let endpoint = match account.setup_code {
+        Some(code) => {
+            body["setup_code"] = code.into();
+            "/api/v1/auth/bootstrap"
+        }
+        None => "/api/v1/auth/register",
+    };
+    open_session(&api, &store, &session, endpoint, body).await
+}
+
+#[tauri::command]
+pub async fn sign_out(
+    api: State<'_, Api>,
+    store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
+    everywhere: bool,
+) -> Result<(), CommandError> {
+    let config = configured(&store)?;
+    if everywhere {
+        session.sign_out_everywhere(&api, &config).await?;
+    } else {
+        session.sign_out(&api, &config).await?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn api_request(
     api: State<'_, Api>,
     store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
     request: ApiRequest,
 ) -> Result<ApiResponse, CommandError> {
-    let config = store
-        .get()
-        .ok_or_else(|| CommandError::new("not_configured", "No server has been chosen yet."))?;
+    let config = configured(&store)?;
     let server = Url::parse(&config.url)
         .map_err(|_| CommandError::new("invalid_url", "The saved server address is invalid."))?;
-    Ok(api.send(&server, request).await?)
+    http::check_web_request(&server, &request.path)?;
+    // Version information is public, and must work while signed out.
+    if request.path == "/api/v1/meta" {
+        return Ok(api.send(&server, request, None).await?);
+    }
+    Ok(session.send(&api, &config, request).await?)
 }

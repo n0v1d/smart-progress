@@ -19,9 +19,13 @@ pub struct Meta {
     pub server_version: String,
     pub api_version: u32,
     pub min_client_version: String,
+    #[serde(default)]
+    pub setup_required: bool,
+    #[serde(default)]
+    pub registration_open: bool,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct ApiRequest {
     pub method: String,
     pub path: String,
@@ -63,10 +67,21 @@ pub enum HttpError {
     TooLarge,
     #[error("The app tried to send an invalid request.")]
     BadRequest,
+    #[error("Sign in again.")]
+    SignedOut,
+    #[error(
+        "This address now leads to a different installation, so nothing was sent to it. Change the server to continue."
+    )]
+    DifferentServer,
+    /// The server said no, for a reason the user can act on.
+    #[error("{message}")]
+    Rejected { code: String, message: String },
+    #[error("Could not use the system's password store. ({0})")]
+    Storage(String),
 }
 
 impl HttpError {
-    pub fn code(&self) -> &'static str {
+    pub fn code(&self) -> &str {
         match self {
             Self::Unreachable(_) => "unreachable",
             Self::Timeout => "timeout",
@@ -78,6 +93,10 @@ impl HttpError {
             Self::AppTooOld(_) => "app_too_old",
             Self::TooLarge => "too_large",
             Self::BadRequest => "bad_request",
+            Self::SignedOut => "signed_out",
+            Self::DifferentServer => "different_server",
+            Self::Rejected { code, .. } => code,
+            Self::Storage(_) => "credential_store",
         }
     }
 }
@@ -117,10 +136,9 @@ impl Api {
         let request = ApiRequest {
             method: "GET".into(),
             path: "/api/v1/meta".into(),
-            headers: BTreeMap::new(),
-            body: None,
+            ..ApiRequest::default()
         };
-        let response = self.send(server, request).await?;
+        let response = self.send(server, request, None).await?;
 
         if response
             .headers
@@ -141,7 +159,12 @@ impl Api {
     }
 
     /// Sends a request to the configured server. Only paths under `/api/` are allowed.
-    pub async fn send(&self, server: &Url, request: ApiRequest) -> Result<ApiResponse, HttpError> {
+    pub async fn send(
+        &self,
+        server: &Url,
+        request: ApiRequest,
+        access_token: Option<&str>,
+    ) -> Result<ApiResponse, HttpError> {
         let url = resolve(server, &request.path)?;
         let method = match request.method.to_ascii_uppercase().as_str() {
             "GET" => Method::GET,
@@ -153,6 +176,9 @@ impl Api {
         };
 
         let mut builder = self.client.request(method, url);
+        if let Some(token) = access_token {
+            builder = builder.bearer_auth(token);
+        }
         for (name, value) in &request.headers {
             if FORWARDED_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
                 builder = builder.header(name, value);
@@ -192,6 +218,18 @@ impl Api {
             body: String::from_utf8_lossy(&body).into_owned(),
         })
     }
+}
+
+/// The web interface may not call the sign-in endpoints itself, because their
+/// answers contain tokens. It asks the core to sign in instead.
+pub fn check_web_request(server: &Url, path: &str) -> Result<(), HttpError> {
+    let url = resolve(server, path)?;
+    // Refusing `%` and `//` means no disguised spelling can slip past the check.
+    let path = url.path();
+    if path.contains('%') || path.contains("//") || path.starts_with("/api/v1/auth") {
+        return Err(HttpError::BadRequest);
+    }
+    Ok(())
 }
 
 fn resolve(server: &Url, path: &str) -> Result<Url, HttpError> {
@@ -278,6 +316,21 @@ mod tests {
             "/api/..\\admin",
         ] {
             assert!(resolve(&server(), path).is_err(), "{path}");
+        }
+    }
+
+    #[test]
+    fn the_web_interface_cannot_reach_sign_in_endpoints() {
+        assert!(check_web_request(&server(), "/api/v1/me").is_ok());
+        assert!(check_web_request(&server(), "/api/v1/devices?next=%2F").is_ok());
+        for path in [
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/%61uth/refresh",
+            "/api/v1//auth/refresh",
+            "/api/v1/me/../auth/refresh",
+        ] {
+            assert!(check_web_request(&server(), path).is_err(), "{path}");
         }
     }
 

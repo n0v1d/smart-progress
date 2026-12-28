@@ -16,6 +16,9 @@ services:
       BIND_ADDRESS: 0.0.0.0:8080
       LOG_FORMAT: ${LOG_FORMAT:-json}
       RUST_LOG: ${RUST_LOG:-info}
+      BOOTSTRAP_TOKEN: ${BOOTSTRAP_TOKEN:-}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     ports:
       # Reachable from this machine only. Nginx on the same host proxies to it.
       - "127.0.0.1:${MOMENTUM_PORT:-8080}:8080"

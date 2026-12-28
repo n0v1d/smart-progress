@@ -51,9 +51,9 @@ erDiagram
 
 | Table            | Main columns                                                                                     | Constraints           |
 | ---------------- | ------------------------------------------------------------------------------------------------ | --------------------- |
-| `users`          | email, password_hash, display_name, role, timezone, week_start, settings `jsonb`, change_counter | unique `lower(email)` |
+| `users`          | email, password_hash, display_name, role, timezone, week_start, working_days, active_limit, theme, onboarded_at | unique `lower(email)` |
 | `devices`        | user_id, name, platform, app_version, last_seen_at                                               |                       |
-| `sessions`       | user_id, device_id, access_token_hash, access_expires_at, revoked_at                             | unique access hash    |
+| `sessions`       | user_id, device_id, access_token_hash, access_expires_at, expires_at, revoked_at                             | unique access hash    |
 | `refresh_tokens` | session_id, token_hash, issued_at, used_at, expires_at                                           | unique hash           |
 
 ### Journeys

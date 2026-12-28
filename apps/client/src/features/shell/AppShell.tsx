@@ -1,0 +1,113 @@
+import type { User } from "@momentum/shared-types";
+import { cn } from "@momentum/ui";
+import { MonitorSmartphone, Server, SlidersHorizontal, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
+import { MemoryRouter, NavLink, Route, Routes } from "react-router";
+import type { ServerConfig } from "../../lib/native";
+import { ServerStatus } from "../connection/ServerStatus";
+import { AccountPage } from "../settings/AccountPage";
+import { DevicesPage } from "../settings/DevicesPage";
+import { PreferencesEditor } from "../settings/PreferencesEditor";
+
+interface Props {
+  user: User;
+  config: ServerConfig;
+  /** Set while the server cannot be reached. */
+  offline: string | undefined;
+  onUser: (user: User) => void;
+  onSignedOut: () => void;
+  onDisconnected: () => void;
+}
+
+/** A section appears here only once the feature behind it works. */
+const SECTIONS = [
+  { path: "/", label: "Preferences", icon: SlidersHorizontal },
+  { path: "/account", label: "Account", icon: UserRound },
+  { path: "/devices", label: "Devices", icon: MonitorSmartphone },
+  { path: "/server", label: "Server", icon: Server },
+];
+
+export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconnected }: Props) {
+  return (
+    <MemoryRouter>
+      <div className="flex h-screen">
+        <nav
+          aria-label="Main"
+          className="flex w-55 shrink-0 flex-col gap-1 border-border border-r bg-sunken p-3"
+        >
+          <p className="truncate px-2 pb-3 font-semibold">{user.display_name}</p>
+          {SECTIONS.map(({ path, label, icon: Icon }) => (
+            <NavLink
+              key={path}
+              to={path}
+              end
+              className={({ isActive }) =>
+                cn(
+                  "flex h-9 cursor-default items-center gap-2 rounded-control px-2 text-muted focus-visible:outline-2 focus-visible:outline-primary",
+                  isActive ? "bg-surface font-semibold text-text" : "hover:text-text",
+                )
+              }
+            >
+              <Icon className="size-4" />
+              {label}
+            </NavLink>
+          ))}
+          {offline && (
+            <p role="status" className="mt-auto flex items-center gap-2 px-2 text-muted text-xs">
+              <span className="size-2 rounded-full bg-danger" />
+              Offline
+            </p>
+          )}
+        </nav>
+
+        <main className="min-w-0 flex-1 overflow-y-auto p-8">
+          <div className="max-w-xl">
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <Page title="Preferences">
+                    <PreferencesEditor user={user} submitLabel="Save" onSaved={onUser} />
+                  </Page>
+                }
+              />
+              <Route
+                path="/account"
+                element={
+                  <Page title="Account">
+                    <AccountPage user={user} onSaved={onUser} onSignedOut={onSignedOut} />
+                  </Page>
+                }
+              />
+              <Route
+                path="/devices"
+                element={
+                  <Page title="Devices">
+                    <DevicesPage onSignedOut={onSignedOut} />
+                  </Page>
+                }
+              />
+              <Route
+                path="/server"
+                element={
+                  <Page title="Server">
+                    <ServerStatus config={config} onDisconnected={onDisconnected} />
+                  </Page>
+                }
+              />
+            </Routes>
+          </div>
+        </main>
+      </div>
+    </MemoryRouter>
+  );
+}
+
+function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <>
+      <h1 className="mb-6 font-semibold text-xl">{title}</h1>
+      {children}
+    </>
+  );
+}
