@@ -16,6 +16,8 @@ pub struct DesktopSettings {
     pub quick_shortcut: bool,
 }
 
+// On Windows every value is false, which is all that derive would give.
+#[allow(clippy::derivable_impls)]
 impl Default for DesktopSettings {
     fn default() -> Self {
         Self {
