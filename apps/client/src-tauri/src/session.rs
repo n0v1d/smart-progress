@@ -13,7 +13,7 @@ use url::Url;
 
 use crate::{
     config_store::ServerConfig,
-    http::{Api, ApiRequest, ApiResponse, HttpError},
+    http::{Api, ApiRequest, ApiResponse, HttpError, Limits, RawResponse},
 };
 
 /// Where the refresh token is kept between launches.
@@ -82,15 +82,30 @@ impl Session {
         config: &ServerConfig,
         request: ApiRequest,
     ) -> Result<ApiResponse, HttpError> {
+        self.send_raw(api, config, request, Limits::ORDINARY)
+            .await
+            .map(Into::into)
+    }
+
+    /// `send` for answers that are files.
+    pub async fn send_raw(
+        &self,
+        api: &Api,
+        config: &ServerConfig,
+        request: ApiRequest,
+        limits: Limits,
+    ) -> Result<RawResponse, HttpError> {
         let server = server_url(config)?;
         let token = self.access_token(api, config, None).await?;
-        let response = api.send(&server, request.clone(), Some(&token)).await?;
+        let response = api
+            .send_raw(&server, request.clone(), Some(&token), limits)
+            .await?;
         if response.status != 401 {
             return Ok(response);
         }
         // Rejected before doing anything, so sending it again is safe.
         let token = self.access_token(api, config, Some(&token)).await?;
-        let response = api.send(&server, request, Some(&token)).await?;
+        let response = api.send_raw(&server, request, Some(&token), limits).await?;
         if response.status == 401 {
             self.clear(config).await?;
             return Err(HttpError::SignedOut);

@@ -206,6 +206,16 @@ The offline code talks to a `Remote` trait. The app gives it the real server; te
 - **A new rule should not reach back.** `journey_pauses.restarts` is false on old rows, so streaks already counted stay as they were.
 - **A range input is a slider.** `step={5}` snaps it, and the browser already handles dragging and the arrow keys.
 
+## Learned while building M11
+
+- **A backup is a claim until you restore it.** `test-restore.sh` destroys a throwaway server and brings it back; `verify-backup.sh` loads a dump into a database container that has no network.
+- **Compose project names keep stacks apart.** `COMPOSE_PROJECT_NAME` gives the same file its own containers and volumes.
+- **Database catalogues can check your code.** A test asks `information_schema` for every table with a `user_id`, so a new table cannot be forgotten by the export.
+- **`REPEATABLE READ` is one snapshot.** All tables in an export are read as they were at the same moment.
+- **Middleware sees every answer.** `map_response` adds `Cache-Control: no-store` once, for all routes.
+- **CSV can attack a spreadsheet.** A cell starting with `=` is run as a formula, so it is prefixed with `'`.
+- **A tag triggers a release.** CI jobs can run only `if` the pushed reference is a tag, after `needs` other jobs.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

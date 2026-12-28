@@ -13,7 +13,30 @@
 | M8 Reminders and analytics | built and tested on the Mac; not yet deployed |
 | M9 Offline and sync | built and tested on the Mac; not yet deployed |
 | M10 Native desktop and redesign | built on the Mac; not yet deployed |
-| M11 – M12 | not started |
+| M11 Production readiness | built and tested on the Mac; release step and real Windows laptop not yet tried |
+| M12 Future expansion | not started |
+
+## M11: production readiness (2026-12-28)
+
+**1. Implemented.** Export of everything as a zip, and of one journey as JSON or CSV. A backup check and a full restore test. A security review with fixes: no caching of answers, and the offline copy is removed when a device is signed out from elsewhere. A weekly dependency audit. A version tag now drafts a release with the three installers. Guides for installing, releasing and security.
+
+**2. Files.** `apps/server/src/{services,routes}/export.rs`; `apps/server/tests/export.rs`; `apps/client/src-tauri/src/{commands,http,session}.rs`; `features/ui/ExportButton.tsx`; `infrastructure/scripts/{verify-backup,test-restore}.sh`; `.github/workflows/{ci,audit}.yml`; `docs/{SECURITY,RELEASE,DEPLOYMENT}.md`.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), the M11 section.
+
+**4. How it works.** The server builds an export from one database snapshot; the desktop core downloads it into Downloads. [SECURITY.md](SECURITY.md) lists what protects the data and what does not.
+
+**5. Commands.** `infrastructure/scripts/backup.sh`, `verify-backup.sh <folder>`, `test-restore.sh`; release with `git tag v0.1.0 && git push origin v0.1.0` ([RELEASE.md](RELEASE.md)).
+
+**6. Manual tests.** Account → Export everything. A journey → Manage → History as CSV. The checklist at the end of [RELEASE.md](RELEASE.md), on the Mac and on Windows.
+
+**7. Automated results.** 192 Rust tests and 48 UI tests pass on the Mac; Clippy, Biome and type checks are clean. `test-restore.sh` passed with Colima: backup, check, a damaged backup refused, data destroyed and restored.
+
+**8. Limitations.** Nothing is deployed to the homelab. The release step has never run. Nobody has tried the app on a real Windows computer. Installers are unsigned and updates manual. No end-to-end test drives the desktop app's screens against a server.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M11".
+
+**10. Next.** Deploy to the homelab when you say so, use it daily, then decide what M12 should hold.
 
 ## Changes after M10 (2026-12-28)
 

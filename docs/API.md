@@ -54,6 +54,11 @@ Endpoints up to M3 exist; later ones are proposed. From M1 the generated OpenAPI
 | `POST /files` · `GET /files/{id}` — images as base64 in JSON, 700 KB at most                                 | 3   |
 | `GET /journeys/{id}/export?format=json\|csv`                                                                 | 11  |
 
+The journey export answers with a file: `json` (the default) holds the journey and its records, `csv` its
+progress history, with cells that look like formulas turned into text. `GET /export` answers with a zip:
+`data.json`, `files/` and a `README.txt`, without passwords or tokens. The desktop core saves both into
+Downloads; the web interface only chooses what to export. Every answer carries `Cache-Control: no-store`.
+
 `PUT /journeys/{id}` replaces everything editable, including the main measure and the daily plan. A
 changed plan applies from today. Each journey in an answer lists `next_statuses`, and each measure the
 entry `kinds` it accepts, so the app does not repeat those rules.

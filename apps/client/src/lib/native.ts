@@ -76,6 +76,13 @@ export const setTimer = (timer: TrayTimer | null) => invoke<void>("set_timer", {
 export const saveDownload = (name: string, data: string) =>
   invoke<string>("save_download", { name, data });
 
+/**
+ * Saves a copy of your data into the Downloads folder and returns the file's
+ * name: everything as a zip, or one journey as JSON or CSV.
+ */
+export const exportData = (journey?: string, format?: "json" | "csv") =>
+  invoke<string>("export_data", { journey: journey ?? null, format: format ?? null });
+
 /** A change made here that the server has not accepted yet. */
 export interface Waiting {
   id: string;

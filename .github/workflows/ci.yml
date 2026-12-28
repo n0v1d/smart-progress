@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # A version tag also drafts a release with the installers.
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -79,6 +81,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker compose up -d --build --wait
       - run: curl --fail --silent --show-error http://127.0.0.1:8080/health/ready
+      # Backs up, destroys and restores a second, throwaway server.
+      - run: infrastructure/scripts/test-restore.sh
       - if: failure()
         run: docker compose logs
 
@@ -134,3 +138,30 @@ jobs:
           name: momentum-${{ matrix.target }}
           path: target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/
           if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    # Only after everything above has passed.
+    needs: [web, server, contract, docker, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must match the app's version
+        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" = "$GITHUB_REF_NAME"
+      - uses: actions/download-artifact@v8
+        with:
+          path: built
+      # A draft is visible to you only, until you publish it on GitHub.
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir installers
+          find built -type f \( -name '*.dmg' -o -name '*.exe' \) -exec cp {} installers/ \;
+          test "$(ls installers | wc -l)" -eq 3
+          (cd installers && sha256sum * > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" installers/* --draft --verify-tag \
+            --title "Momentum $GITHUB_REF_NAME" --generate-notes

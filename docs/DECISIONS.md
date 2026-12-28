@@ -210,3 +210,15 @@ Pausing and moving a session still avoided a miss, so these followed:
 
 **Left open:** deleting a journey, or moving its start date later, still removes its missed days from the global streak.
 
+## 17. Production readiness (M11)
+
+| Decision | Why |
+| --- | --- |
+| Updates stay manual | An automatic updater needs a signing key kept safe for good and a public download place. |
+| Releases are GitHub drafts, made by a version tag | Nothing becomes public without you pressing Publish. |
+| Installers stay unsigned | Signing needs paid certificates. |
+| The export is a zip of JSON and the original files | Readable without Momentum; there is no import, backups are for restoring. |
+| Exports are saved by the desktop core | The web view never handles the bytes or chooses the address. |
+| Restores are proven by a script, also in CI | A backup that was never restored is only hope. |
+| The dependency audit is its own workflow | A new advisory should be seen, not block every push. |
+

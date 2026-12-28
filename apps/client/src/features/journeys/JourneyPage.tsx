@@ -14,6 +14,7 @@ import { Milestones } from "../projects/Milestones";
 import { Tasks } from "../projects/Tasks";
 import { Forecast } from "../reports/Forecast";
 import { Chip, IconButton, Streak } from "../ui/bits";
+import { ExportButton } from "../ui/ExportButton";
 import { Ring } from "../ui/Ring";
 import { Tabs } from "../ui/Tabs";
 import { CoverImage } from "./CoverImage";
@@ -218,6 +219,12 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
         </Section>
       )}
       {journey.links.length > 0 && <Links links={journey.links} />}
+      <Section title="Export">
+        <div className="flex flex-wrap items-start gap-2">
+          <ExportButton label="History as CSV" journey={journey.id} format="csv" />
+          <ExportButton label="Journey as JSON" journey={journey.id} format="json" />
+        </div>
+      </Section>
       <div className="flex flex-wrap items-center gap-2">
         {journey.next_statuses.map((to) =>
           open && to !== "active" && journey.streak && journey.streak.current > 0 ? (

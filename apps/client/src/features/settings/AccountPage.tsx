@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { ConfirmButton, ErrorNote } from "../../components";
 import { api, dataFrom, ensureOk } from "../../lib/api";
 import { signOut } from "../../lib/native";
+import { ExportButton } from "../ui/ExportButton";
 
 interface Props {
   user: User;
@@ -24,6 +25,14 @@ export function AccountPage({ user, onSaved, onSignedOut }: Props) {
     <div className="flex flex-col items-start gap-8">
       <NameForm user={user} onSaved={onSaved} />
       <PasswordForm />
+      <section className="flex flex-col items-start gap-2">
+        <h2 className="font-semibold text-[15px]">Your data</h2>
+        <p className="text-muted">
+          A zip with everything you have stored, including your pictures and attachments. It needs
+          the server.
+        </p>
+        <ExportButton label="Export everything" />
+      </section>
       <ConfirmButton
         label="Sign out"
         title="Sign out on this computer?"

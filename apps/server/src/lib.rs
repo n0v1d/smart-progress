@@ -9,7 +9,13 @@ pub mod services;
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use axum::{Json, Router, extract::DefaultBodyLimit, http::StatusCode, routing::get};
+use axum::{
+    Json, Router,
+    extract::DefaultBodyLimit,
+    http::{HeaderValue, StatusCode, header},
+    response::Response,
+    routing::get,
+};
 use sqlx::PgPool;
 use tokio::sync::OnceCell;
 use tower_http::{
@@ -161,8 +167,22 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::reminders::read_all))
         .routes(routes!(routes::reminders::snooze))
         .routes(routes!(routes::sync::cursor))
+        .routes(routes!(routes::export::everything))
+        .routes(routes!(routes::export::journey))
         .routes(routes!(routes::reports::show))
         .routes(routes!(routes::reports::forecast))
+}
+
+/// Answers hold personal data, so nothing between the server and the app (such
+/// as a CDN) may keep a copy, and no client may guess a different type.
+async fn harden(mut response: Response) -> Response {
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    response
 }
 
 /// The OpenAPI document as formatted JSON.
@@ -187,6 +207,7 @@ pub fn app(state: AppState) -> Router {
             Duration::from_secs(30),
         ))
         .layer(DefaultBodyLimit::max(1024 * 1024))
+        .layer(axum::middleware::map_response(harden))
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(TraceLayer::new_for_http().make_span_with(
             |request: &axum::http::Request<axum::body::Body>| {

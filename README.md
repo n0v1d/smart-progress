@@ -3,7 +3,7 @@
 A self-hosted desktop app for finishing what you start: courses, books, projects and habits.
 Tauri v2 and React on the desktop, Rust (Axum) and PostgreSQL on your own server.
 
-**Status: M10 (native desktop).** Offline work and sync, a new look, search from the keyboard, the menu bar, tray and startup options are in. Add journeys, log progress, and see what to do today: streaks,
+**Status: M11 (production readiness).** Data export, tested backups, a security review and draft releases are in. Add journeys, log progress, and see what to do today: streaks,
 rest days, an activity heatmap, a dashboard, tasks, milestones and an Idea Vault. Time your work with a
 focus timer, keep a journal with attachments, and search a timeline of it all. See
 [the roadmap](docs/ROADMAP.md) and [progress report](docs/PROGRESS.md).
@@ -28,7 +28,7 @@ curl http://127.0.0.1:8080/health/ready
 ```
 
 The server listens only on the machine itself. For the homelab, Nginx and Cloudflare Tunnel, see
-[deployment](docs/DEPLOYMENT.md).
+[deployment](docs/DEPLOYMENT.md), [security](docs/SECURITY.md) and [releases](docs/RELEASE.md).
 
 ## Run the desktop app
 

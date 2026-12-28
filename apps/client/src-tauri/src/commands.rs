@@ -7,12 +7,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
 use url::Url;
+use uuid::Uuid;
 
 use crate::{
     config_store::{ConfigStore, ServerConfig},
     desktop_settings::DesktopSettings,
     downloads,
-    http::{self, Api, ApiRequest, ApiResponse, HttpError, Meta},
+    http::{self, Api, ApiRequest, ApiResponse, HttpError, Limits, Meta},
     offline::{Live, Offline, SyncStatus},
     platform,
     server_url::{self, UrlError},
@@ -149,7 +150,12 @@ pub async fn auth_status(
             message,
             user: offline.kept_user(&config).await?,
         },
-        Status::SignedOut => Status::SignedOut,
+        // For example, this device was signed out from another one. What was
+        // read earlier should not stay on this computer.
+        Status::SignedOut => {
+            offline.forget(&config).await?;
+            Status::SignedOut
+        }
     })
 }
 
@@ -335,16 +341,69 @@ pub fn save_download(app: AppHandle, name: String, data: String) -> Result<Strin
     let bytes = STANDARD
         .decode(data)
         .map_err(|_| CommandError::new("bad_request", "The file could not be read."))?;
+    save_in_downloads(&app, &name, &bytes)
+}
+
+/// Asks the server for a copy of the person's data and saves it in Downloads.
+/// The web interface chooses only what to export, never the address.
+#[tauri::command]
+pub async fn export_data(
+    app: AppHandle,
+    api: State<'_, Api>,
+    store: State<'_, ConfigStore>,
+    session: State<'_, Session>,
+    journey: Option<String>,
+    format: Option<String>,
+) -> Result<String, CommandError> {
+    let config = configured(&store)?;
+    let (path, name) = export_target(journey.as_deref(), format.as_deref())
+        .ok_or_else(|| CommandError::new("bad_request", "That cannot be exported."))?;
+    let request = ApiRequest {
+        method: "GET".into(),
+        path,
+        ..ApiRequest::default()
+    };
+    let response = session
+        .send_raw(&api, &config, request, Limits::EXPORT)
+        .await?;
+    if response.status != 200 {
+        return Err(HttpError::Status(response.status).into());
+    }
+    save_in_downloads(&app, &name, &response.body)
+}
+
+/// The server path for an export and the name to save it under.
+fn export_target(journey: Option<&str>, format: Option<&str>) -> Option<(String, String)> {
+    let day = chrono::Local::now().format("%Y-%m-%d");
+    let Some(journey) = journey else {
+        return Some((
+            "/api/v1/export".into(),
+            format!("momentum-export-{day}.zip"),
+        ));
+    };
+    let id = Uuid::parse_str(journey).ok()?;
+    let format = match format {
+        Some("csv") => "csv",
+        Some("json") => "json",
+        _ => return None,
+    };
+    Some((
+        format!("/api/v1/journeys/{id}/export?format={format}"),
+        format!("momentum-journey-{day}.{format}"),
+    ))
+}
+
+fn save_in_downloads(app: &AppHandle, name: &str, bytes: &[u8]) -> Result<String, CommandError> {
     let directory = app
         .path()
         .download_dir()
         .map_err(|error| CommandError::new("storage", format!("No Downloads folder: {error}")))?;
-    let path = downloads::save(&directory, &name, &bytes).map_err(|error| {
+    let path = downloads::save(&directory, name, bytes).map_err(|error| {
         CommandError::new("storage", format!("Could not save the file: {error}"))
     })?;
     Ok(path
         .file_name()
-        .map_or(name, |file| file.to_string_lossy().into_owned()))
+        .map_or_else(|| name.into(), |file| file.to_string_lossy().into_owned()))
 }
 
 #[tauri::command]
@@ -362,4 +421,22 @@ pub fn set_desktop_settings(app: AppHandle, settings: DesktopSettings) -> Result
 #[tauri::command]
 pub fn take_link(destination: State<'_, platform::desktop::Destination>) -> Option<String> {
     destination.take()
+}
+
+#[cfg(test)]
+mod export_tests {
+    use super::export_target;
+
+    #[test]
+    fn only_exports_can_be_asked_for() {
+        let (path, name) = export_target(None, None).unwrap();
+        assert_eq!(path, "/api/v1/export");
+        assert!(name.ends_with(".zip"));
+        let id = "01a2ba65-3eb5-7161-9ec7-c9e58404fe37";
+        let (path, name) = export_target(Some(id), Some("csv")).unwrap();
+        assert_eq!(path, format!("/api/v1/journeys/{id}/export?format=csv"));
+        assert!(name.ends_with(".csv"));
+        assert!(export_target(Some("../../me"), Some("csv")).is_none());
+        assert!(export_target(Some(id), Some("exe")).is_none());
+    }
 }

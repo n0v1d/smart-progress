@@ -13,6 +13,7 @@ fn main() {
         "sign_out",
         "set_timer",
         "save_download",
+        "export_data",
         "sync_status",
         "sync_resolve",
         "sync_now",

@@ -49,6 +49,7 @@ pub fn run() {
             commands::sign_out,
             commands::set_timer,
             commands::save_download,
+            commands::export_data,
             commands::sync_status,
             commands::sync_resolve,
             commands::sync_now,

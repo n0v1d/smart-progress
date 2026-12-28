@@ -61,7 +61,7 @@ The repository root is the monorepo (the brief's `momentum/`).
 ├── infrastructure/
 │   ├── docker/
 │   ├── nginx/
-│   └── scripts/            # backup, restore, upgrade
+│   └── scripts/            # backup, restore and restore checks
 ├── docs/
 ├── docker-compose.yml
 └── .env.example

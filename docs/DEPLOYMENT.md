@@ -3,7 +3,25 @@
 Cover images are kept in the `uploads` Docker volume (`UPLOAD_DIR`, `/data/uploads` in the container).
 A backup needs that volume as well as the database.
 
-**Mostly a plan.** `docker-compose.yml`, the Dockerfile and `.env.example` exist. Through Compose the server reads `POSTGRES_PASSWORD`, `BOOTSTRAP_TOKEN`, `REGISTRATION_ENABLED`, `TRUSTED_PROXIES`, `MOMENTUM_PORT`, `LOG_FORMAT` and `RUST_LOG`. Nginx examples are in `infrastructure/nginx/` and backup scripts in `infrastructure/scripts/`. Nothing is deployed to your homelab without your explicit instruction.
+Nothing is deployed to your homelab without your explicit instruction. These steps have been run with
+Docker on a Mac and in GitHub Actions, not on your homelab.
+
+## First installation
+
+On the server, with Docker and Compose:
+
+1. `git clone` your repository and `cd` into it.
+2. `cp .env.example .env`, then set `POSTGRES_PASSWORD` and `BOOTSTRAP_TOKEN` (`openssl rand -hex 32`
+   each). Set `TRUSTED_PROXIES` once you know where Nginx connects from (section 4).
+3. `docker compose up -d --build --wait`
+4. `curl http://127.0.0.1:8080/health/ready`
+5. Add the Nginx file (section 4) and the Cloudflare hostname (section 5).
+6. In the desktop app, enter `https://your-name`, then the setup code (`BOOTSTRAP_TOKEN`), and create
+   your account.
+7. Set up backups (section 6) and check one.
+
+To move data from the server on your Mac to the homelab, back it up there, copy the folder over, and
+restore it (section 6).
 
 ## 1. Request path
 
@@ -55,7 +73,6 @@ Copy one of the examples and replace `momentum.example.com` with your own name:
 - [`docker.conf.example`](../infrastructure/nginx/docker.conf.example): Nginx in Docker, with the network steps at the top of the file.
 
 Set `TRUSTED_PROXIES` in `.env` to the address Nginx connects from, or everyone shares one rate limit.
-Live updates (M9) will need WebSocket headers added.
 
 ## 5. Cloudflare
 
@@ -79,6 +96,15 @@ argument to write elsewhere. To run it every night, add this with `crontab -e`, 
 ```text
 15 2 * * * cd /path/to/momentum && mkdir -p backups && infrastructure/scripts/backup.sh >>backups/backup.log 2>&1
 ```
+
+**Check that a backup can be restored** (it uses a throwaway database and changes nothing):
+
+```bash
+infrastructure/scripts/verify-backup.sh backups/momentum-<time>
+```
+
+`infrastructure/scripts/test-restore.sh` goes further: it fills a second, temporary server, destroys it
+and restores it. GitHub runs it on every change.
 
 **Copy the folder to another disk or machine.** A backup on the same disk is not a backup. It holds
 password hashes, so keep it private. `.env` is not included; a new one with a new password works.
@@ -115,6 +141,5 @@ Migrations are forward-only. To roll back, restore the backup and run the previo
 | --------------------------------------- | ----------------------------------------------------------- |
 | 502 from Cloudflare                     | tunnel cannot reach Nginx, or Nginx cannot reach the server |
 | App says the server returned a web page | Cloudflare Access or a challenge is active                  |
-| Live updates never arrive               | WebSocket headers missing in Nginx                          |
 | 413 on upload                           | `client_max_body_size` too small                            |
 | Everyone rate limited together          | `TRUSTED_PROXIES` wrong, so all requests share one IP       |

@@ -41,6 +41,42 @@ pub struct ApiResponse {
     pub body: String,
 }
 
+/// An answer whose body is not necessarily text.
+pub struct RawResponse {
+    pub status: u16,
+    pub headers: BTreeMap<String, String>,
+    pub body: Vec<u8>,
+}
+
+impl From<RawResponse> for ApiResponse {
+    fn from(raw: RawResponse) -> Self {
+        Self {
+            status: raw.status,
+            headers: raw.headers,
+            body: String::from_utf8_lossy(&raw.body).into_owned(),
+        }
+    }
+}
+
+/// How much to accept and how long to wait for it.
+#[derive(Clone, Copy)]
+pub struct Limits {
+    pub bytes: usize,
+    pub time: Duration,
+}
+
+impl Limits {
+    pub const ORDINARY: Self = Self {
+        bytes: MAX_RESPONSE_BYTES,
+        time: Duration::from_secs(15),
+    };
+    /// Everything a person has stored, attachments included.
+    pub const EXPORT: Self = Self {
+        bytes: 512 * 1024 * 1024,
+        time: Duration::from_secs(5 * 60),
+    };
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum HttpError {
     #[error("Could not reach the server. Check the address and that the server is running. ({0})")]
@@ -130,7 +166,6 @@ impl Api {
         let client = reqwest::Client::builder()
             .user_agent(concat!("momentum-desktop/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(5))
-            .timeout(Duration::from_secs(15))
             // Following a redirect could send credentials somewhere else.
             .redirect(redirect::Policy::none())
             .build()?;
@@ -171,6 +206,19 @@ impl Api {
         request: ApiRequest,
         access_token: Option<&str>,
     ) -> Result<ApiResponse, HttpError> {
+        self.send_raw(server, request, access_token, Limits::ORDINARY)
+            .await
+            .map(Into::into)
+    }
+
+    /// `send` for answers that are files.
+    pub async fn send_raw(
+        &self,
+        server: &Url,
+        request: ApiRequest,
+        access_token: Option<&str>,
+        limits: Limits,
+    ) -> Result<RawResponse, HttpError> {
         let url = resolve(server, &request.path)?;
         let method = match request.method.to_ascii_uppercase().as_str() {
             "GET" => Method::GET,
@@ -181,7 +229,7 @@ impl Api {
             _ => return Err(HttpError::BadRequest),
         };
 
-        let mut builder = self.client.request(method, url);
+        let mut builder = self.client.request(method, url).timeout(limits.time);
         if let Some(token) = access_token {
             builder = builder.bearer_auth(token);
         }
@@ -212,16 +260,16 @@ impl Api {
 
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await? {
-            if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
+            if body.len() + chunk.len() > limits.bytes {
                 return Err(HttpError::TooLarge);
             }
             body.extend_from_slice(&chunk);
         }
 
-        Ok(ApiResponse {
+        Ok(RawResponse {
             status: status.as_u16(),
             headers,
-            body: String::from_utf8_lossy(&body).into_owned(),
+            body,
         })
     }
 }

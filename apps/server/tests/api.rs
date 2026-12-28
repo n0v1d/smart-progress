@@ -115,3 +115,66 @@ fn schema_lists_every_route() {
         );
     }
 }
+
+/// The only endpoints a stranger may call. Anything new must need a token, or
+/// be added here on purpose.
+const PUBLIC: [&str; 7] = [
+    "/health/live",
+    "/health/ready",
+    "/api/v1/meta",
+    "/api/v1/auth/bootstrap",
+    "/api/v1/auth/register",
+    "/api/v1/auth/login",
+    "/api/v1/auth/refresh",
+];
+
+#[sqlx::test]
+async fn every_other_endpoint_needs_a_token(pool: PgPool) {
+    let spec: Value = serde_json::from_str(&momentum_server::openapi_json().unwrap()).unwrap();
+    let app = app(state(pool));
+    let mut checked = 0;
+    for (route, operations) in spec["paths"].as_object().unwrap() {
+        if PUBLIC.contains(&route.as_str()) {
+            continue;
+        }
+        let path = route
+            .split('/')
+            .map(|part| {
+                if part.starts_with('{') {
+                    // Any well-formed id, date or name.
+                    match part {
+                        "{date}" => "2026-12-28".to_owned(),
+                        _ => uuid::Uuid::now_v7().to_string(),
+                    }
+                } else {
+                    part.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("/");
+        for method in ["get", "put", "post", "patch", "delete"] {
+            if operations.get(method).is_none() {
+                continue;
+            }
+            // Some handlers read the query or body before the token, so send
+            // neither a valid one nor expect more than a refusal.
+            let request = Request::builder()
+                .method(method.to_uppercase().as_str())
+                .uri(&path)
+                .header(header::CONTENT_TYPE, "application/json")
+                .header("idempotency-key", uuid::Uuid::now_v7().to_string())
+                .body(Body::from("{}"))
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(
+                response.status(),
+                StatusCode::UNAUTHORIZED,
+                "{method} {route}"
+            );
+            assert_eq!(response.headers()["cache-control"], "no-store");
+            assert_eq!(response.headers()["x-content-type-options"], "nosniff");
+            checked += 1;
+        }
+    }
+    assert!(checked >= 77, "{checked}");
+}

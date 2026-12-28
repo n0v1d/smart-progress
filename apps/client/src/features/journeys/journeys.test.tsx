@@ -108,6 +108,7 @@ async function start(handle: (sent: Sent) => unknown, journeys: object[] = [jour
       return { url: "https://momentum.example.com", instanceId: "one", allowInsecure: false };
     }
     if (command === "auth_status") return { state: "signed_in", user };
+    if (command === "export_data") return "momentum-journey.csv";
     if (command !== "api_request") return null;
     const { request } = payload as {
       request: { method: string; path: string; body: string | null; headers: object };
@@ -293,5 +294,15 @@ describe("journeys", () => {
     await ui.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.getByRole("alertdialog").textContent).toContain("9-day streak");
     expect(writes).toHaveLength(0);
+  });
+
+  it("exports the history of one journey", async () => {
+    const { ui } = await start(() => reply(journey));
+
+    await ui.click(await screen.findByRole("link", { name: /Video course/ }));
+    await ui.click(await screen.findByRole("tab", { name: "Manage" }));
+    await ui.click(screen.getByRole("button", { name: "History as CSV" }));
+
+    expect(await screen.findByText(/Saved to Downloads as/)).toBeTruthy();
   });
 });
