@@ -90,11 +90,27 @@ function Overview({ data, weekStart }: { data: Dashboard; weekStart: number }) {
             {current.name}
           </Link>
           <p className="text-muted tabular-nums">{formatProgress(current.metric)}</p>
-          {current.next_action && <p>Next: {current.next_action}</p>}
+          {(current.next_action || current.next_task) && (
+            <p>Next: {current.next_action || current.next_task?.title}</p>
+          )}
           {current.motivation && (
             <p className="mt-2 select-text text-muted">Why you started: {current.motivation}</p>
           )}
         </section>
+      )}
+
+      {data.next_actions.length > 0 && (
+        <Section title="Next actions">
+          <JourneyList
+            items={data.next_actions.map(({ id, name, step }) => ({ id, name, note: step }))}
+          />
+        </Section>
+      )}
+
+      {data.nearly_done.length > 0 && (
+        <Section title="Nearly there">
+          <JourneyList items={data.nearly_done} />
+        </Section>
       )}
 
       <Section title="This week">

@@ -26,6 +26,11 @@ pub fn display_percent(percent: Decimal) -> Decimal {
     percent.floor()
 }
 
+/// Close enough to the end to be worth pointing out: 80 to 99 percent.
+pub fn nearly_done(percent: Decimal) -> bool {
+    percent >= Decimal::from(80) && percent < Decimal::ONE_HUNDRED
+}
+
 /// Units still to do. Never negative.
 pub fn remaining(current: Decimal, target: Decimal) -> Decimal {
     (target - current).max(Decimal::ZERO)
@@ -97,6 +102,14 @@ mod tests {
             part("15", "0"),
         ];
         assert_eq!(weighted_percent(&parts), Some(d("56.25")));
+    }
+
+    #[test]
+    fn nearly_there_starts_at_80_and_ends_when_done() {
+        assert!(!nearly_done(d("79.99")));
+        assert!(nearly_done(d("80")));
+        assert!(nearly_done(d("99.99")));
+        assert!(!nearly_done(d("100")));
     }
 
     #[test]

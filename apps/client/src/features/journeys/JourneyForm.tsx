@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
+  type Idea,
   type Journey,
   type JourneyInput,
   journeySchema,
@@ -23,6 +24,11 @@ import { useCategories, useRefresh } from "./queries";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/* Which number fields each way of measuring has. */
+const TYPES_A_UNIT: Method[] = ["count", "pages", "custom", "habit"];
+const asksStart = (method: Method) => !["habit", "tasks", "milestones"].includes(method);
+const asksTotal = (method: Method) => asksStart(method) && method !== "percentage";
+
 const DEFAULT_UNITS: Record<Method, string> = {
   count: "videos",
   pages: "pages",
@@ -30,9 +36,11 @@ const DEFAULT_UNITS: Record<Method, string> = {
   habit: "times",
   percentage: "%",
   custom: "",
+  tasks: "tasks",
+  milestones: "%",
 };
 
-function startingValues(user: User, journey: Journey | undefined): Values {
+function startingValues(user: User, journey: Journey | undefined, idea: Idea | undefined): Values {
   const metric = journey?.metric;
   const plan = journey?.schedule;
   const method = (metric?.method ?? "count") as Method;
@@ -42,7 +50,7 @@ function startingValues(user: User, journey: Journey | undefined): Values {
   return {
     method,
     status: "active",
-    name: journey?.name ?? "",
+    name: journey?.name ?? idea?.name ?? "",
     unitLabel: metric?.unit_label ?? "",
     start: amountIn(metric?.start_value),
     target: amountIn(metric?.target_value),
@@ -52,29 +60,28 @@ function startingValues(user: User, journey: Journey | undefined): Values {
     fullTarget: plan?.full_target ?? "",
     minTarget: plan?.min_target ?? "",
     weeklyTarget: plan?.weekly_target ?? "",
-    description: journey?.description ?? "",
+    description: journey?.description ?? idea?.description ?? "",
     motivation: journey?.motivation ?? "",
     nextAction: journey?.next_action ?? "",
-    category: journey?.category ?? "",
-    priority: (journey?.priority ?? "normal") as Values["priority"],
-    icon: journey?.icon ?? "target",
-    accent: journey?.accent ?? "indigo",
+    category: journey?.category ?? idea?.category ?? "",
+    priority: (journey?.priority ?? idea?.priority ?? "normal") as Values["priority"],
+    icon: journey?.icon ?? idea?.icon ?? "target",
+    accent: journey?.accent ?? idea?.accent ?? "indigo",
     startDate: journey?.start_date ?? "",
     deadline: journey?.deadline ?? "",
-    links: journey?.links ?? [],
+    links: journey?.links ?? idea?.links ?? [],
   };
 }
 
 /** The shape the server takes. It checks every rule again. */
 function toInput(values: Values, coverId: string | null): JourneyInput {
   const { method } = values;
-  const unit =
-    method === "time" || method === "percentage"
-      ? DEFAULT_UNITS[method]
-      : values.unitLabel || DEFAULT_UNITS[method];
+  const unit = TYPES_A_UNIT.includes(method)
+    ? values.unitLabel || DEFAULT_UNITS[method]
+    : DEFAULT_UNITS[method];
   const stored = (value: string) => (method === "time" ? hoursToMinutes(value) : value);
-  const noTarget = method === "habit" || method === "percentage";
-  const full = values.fullTarget || (method === "habit" ? "1" : "");
+  const noTarget = !asksTotal(method);
+  const full = method === "milestones" ? "" : values.fullTarget || (method === "habit" ? "1" : "");
   const days = values.days.reduce((bits, day) => bits | (1 << (Number(day) - 1)), 0);
 
   return {
@@ -91,7 +98,7 @@ function toInput(values: Values, coverId: string | null): JourneyInput {
     deadline: values.deadline || null,
     links: values.links.filter((link) => link.url !== ""),
     unit_label: unit,
-    start_value: method !== "habit" && values.start ? stored(values.start) : "0",
+    start_value: asksStart(method) && values.start ? stored(values.start) : "0",
     target_value: !noTarget && values.target ? stored(values.target) : null,
     schedule: full
       ? {
@@ -110,16 +117,18 @@ interface Props {
   user: User;
   /** Given when editing. */
   journey?: Journey | undefined;
+  /** Given when an idea is becoming a journey. */
+  idea?: Idea | undefined;
   submitLabel: string;
   onSaved: (journey: Journey) => void;
   /** The second button, such as Cancel or Skip. */
   secondary?: ReactNode;
 }
 
-export function JourneyForm({ user, journey, submitLabel, onSaved, secondary }: Props) {
+export function JourneyForm({ user, journey, idea, submitLabel, onSaved, secondary }: Props) {
   const form = useForm<Values>({
     resolver: zodResolver(journeySchema),
-    defaultValues: startingValues(user, journey),
+    defaultValues: startingValues(user, journey, idea),
   });
   const links = useFieldArray({ control: form.control, name: "links" });
   const categories = useCategories();
@@ -127,7 +136,7 @@ export function JourneyForm({ user, journey, submitLabel, onSaved, secondary }: 
   const uploadKey = useOperationKey();
   const saveKey = useOperationKey();
   // What the user was looking at when they started editing.
-  const baseRevision = useRef(journey?.revision ?? 0);
+  const baseRevision = useRef(journey?.revision ?? idea?.revision ?? 0);
   const [cover, setCover] = useState<{ id: string | null; picked?: string | undefined }>({
     id: journey?.cover_file_id ?? null,
   });
@@ -157,6 +166,15 @@ export function JourneyForm({ user, journey, submitLabel, onSaved, secondary }: 
         );
       }
       const body = { method: values.method, status: values.status, details };
+      if (idea) {
+        const start = { ...body, base_revision: baseRevision.current };
+        return dataFrom(
+          api.POST("/api/v1/ideas/{id}/start", {
+            params: { path: { id: idea.id }, header: idempotent(saveKey.keyFor(start)) },
+            body: start,
+          }),
+        );
+      }
       return dataFrom(
         api.POST("/api/v1/journeys", {
           params: { header: idempotent(saveKey.keyFor(body)) },
@@ -178,7 +196,8 @@ export function JourneyForm({ user, journey, submitLabel, onSaved, secondary }: 
   const accent = form.watch("accent");
   const errors = form.formState.errors;
   const amountUnit = method === "time" ? " (hours)" : method === "percentage" ? " (%)" : "";
-  const planUnit = method === "time" ? "minutes" : method === "percentage" ? "%" : "amount";
+  const planUnit =
+    { time: "minutes", percentage: "%", tasks: "tasks" }[method as string] ?? "amount";
 
   async function pickCover(file: File | undefined) {
     if (!file) return;
@@ -220,13 +239,19 @@ export function JourneyForm({ user, journey, submitLabel, onSaved, secondary }: 
             <Select id="status" {...form.register("status")}>
               <option value="active">I am doing it</option>
               <option value="planned">I plan to start</option>
-              <option value="idea">Just an idea</option>
             </Select>
           </Labelled>
         </div>
       )}
 
-      {method !== "habit" && (
+      {(method === "tasks" || method === "milestones") && (
+        <p className="text-muted">
+          {method === "tasks"
+            ? "Add the tasks on the journey's page. Ticked ones move it forward."
+            : "Add the milestones and their weights on the journey's page."}
+        </p>
+      )}
+      {asksStart(method) && (
         <div className="grid grid-cols-3 gap-4">
           <Field
             id="start"
@@ -257,13 +282,13 @@ export function JourneyForm({ user, journey, submitLabel, onSaved, secondary }: 
           )}
         </div>
       )}
-      {method !== "habit" && (
+      {asksStart(method) && (
         <p className="-mt-3 text-muted text-xs">
           What you have already done is not counted as activity today.
         </p>
       )}
 
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-3" hidden={method === "milestones"}>
         <legend className="mb-2 font-semibold">Daily plan</legend>
         <div className="flex flex-wrap items-end gap-4">
           <Labelled id="plan-mode" label="When">

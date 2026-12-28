@@ -1,6 +1,7 @@
 pub mod days;
 pub mod events;
 pub mod journeys;
+pub mod projects;
 pub mod sessions;
 pub mod users;
 

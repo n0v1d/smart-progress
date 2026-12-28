@@ -51,6 +51,12 @@ export function DayDetail({ date, journeyId }: { date: string; journeyId: string
                   <span className="shrink-0 text-muted">{STATUS[journey.status]}</span>
                 </p>
                 <ul className="text-muted text-xs">
+                  {journey.tasks.map((title, index) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: titles may repeat and never reorder
+                    <li key={`${index} ${title}`} className="select-text">
+                      Done: {title}
+                    </li>
+                  ))}
                   {journey.entries.map((entry) => (
                     <li key={entry.id} className="select-text">
                       {entry.kind === "add" ? "+" : "Total "}

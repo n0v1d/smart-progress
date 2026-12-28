@@ -7,7 +7,47 @@
 | M2 Accounts and onboarding | done: merged, CI passes on macOS (both) and Windows |
 | M3 Journeys and progress | done: CI passes on macOS (both) and Windows |
 | M4 Daily discipline | done: CI passes on macOS (both) and Windows; not yet deployed |
-| M5 – M12 | not started |
+| M5 Project management | built and tested on the Mac; not yet deployed |
+| M6 – M12 | not started |
+
+## M5 report (2026-12-28)
+
+**1. Implemented.** Tasks with one level of subtasks, priorities, due dates and dependencies. Weighted
+milestones. Two new ways to measure a journey (a task list, milestones). An Idea Vault with difficulty,
+cost, skills, links and notes, and turning an idea into a journey. A limit on active journeys. A
+suggested next task, "Next actions" and "Nearly there" on the Dashboard, ticking the next task from
+Today, and a heatmap marker for reached milestones.
+
+**2. Files.** Rules: `crates/domain/src/tasks.rs`. Server: `migrations/0005_projects.sql`,
+`db/projects.rs`, `services/{projects,ideas}.rs`, `routes/{projects,ideas}.rs`, `tests/projects.rs`.
+UI: `features/projects/`, `features/ideas/`.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 10. Rules: [CALCULATIONS.md](CALCULATIONS.md).
+
+**4. How it works.** A tick is stored on the task. When the server judges days it reads each tick as
+work on that day, so a task journey gets streaks and heatmap colour from the same rules as any other.
+The total is judged as it stood on each day, so adding tasks never creates missed days.
+
+**5. Run locally.** [README](../README.md), unchanged.
+
+**6. Manual tests to try.** Make a journey measured by tasks, split one task, make one wait for another
+and try ticking it early. Add the four milestones from the brief and read 56.25%. Save an idea, then
+Start it. Lower the active limit in Preferences and try to start one more.
+
+**7. Automated results.** 127 Rust tests and 30 UI tests pass; 2 Keychain tests are skipped unless asked
+for. Clippy, rustfmt, Biome and TypeScript are clean. The demo database upgraded from M4.
+
+**8. Limitations.**
+
+- The new screens were checked in a browser against a real server, not inside the desktop app.
+- Tasks and milestones are listed in the order added; they cannot be reordered or moved between journeys.
+- A journey measured by milestones has no daily plan or streak.
+- A journey's ticks do not count in "entries this week".
+- A journey can hold 200 tasks and 50 milestones.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M5".
+
+**10. Next.** M6: the focus timer, journal, attachments, timeline and search.
 
 ## M4 report (2026-12-28)
 

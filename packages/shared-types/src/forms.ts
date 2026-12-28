@@ -60,7 +60,16 @@ export type PreferencesForm = z.output<typeof preferencesSchema>;
 
 export { displayName as displayNameSchema };
 
-export const METHODS = ["count", "pages", "time", "habit", "percentage", "custom"] as const;
+export const METHODS = [
+  "count",
+  "pages",
+  "time",
+  "habit",
+  "percentage",
+  "custom",
+  "tasks",
+  "milestones",
+] as const;
 export type Method = (typeof METHODS)[number];
 
 const optionalNumber = z

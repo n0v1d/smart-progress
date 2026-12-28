@@ -54,6 +54,8 @@ export const METHOD_LABELS: Record<Method, string> = {
   habit: "A habit to repeat",
   percentage: "A percentage I set myself",
   custom: "My own unit",
+  tasks: "A list of tasks",
+  milestones: "Weighted milestones",
 };
 
 export const STATUS_LABELS: Record<string, string> = {

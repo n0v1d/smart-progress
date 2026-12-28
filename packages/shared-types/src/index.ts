@@ -20,6 +20,14 @@ export type Heatmap = components["schemas"]["Heatmap"];
 export type HeatCell = components["schemas"]["HeatCell"];
 export type DayView = components["schemas"]["DayView"];
 export type Streak = components["schemas"]["Streak"];
+export type Task = components["schemas"]["Task"];
+export type TaskList = components["schemas"]["TaskList"];
+export type TaskFields = components["schemas"]["TaskFields"];
+export type Milestone = components["schemas"]["Milestone"];
+export type MilestoneList = components["schemas"]["MilestoneList"];
+export type MilestoneFields = components["schemas"]["MilestoneFields"];
+export type Idea = components["schemas"]["Idea"];
+export type IdeaFields = components["schemas"]["IdeaFields"];
 
 export * from "./forms";
 export * from "./server-address";

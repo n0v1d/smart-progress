@@ -24,6 +24,7 @@ struct Journey {
     own: BTreeMap<NaiveDate, Exception>,
     history: History,
     target: Option<Decimal>,
+    added: Vec<(NaiveDate, Decimal)>,
 }
 
 impl Journey {
@@ -54,6 +55,7 @@ impl Journey {
             own: BTreeMap::new(),
             history: events::fold(d(0), &log),
             target: None,
+            added: Vec::new(),
         }
     }
 
@@ -80,6 +82,7 @@ impl Journey {
             everyone,
             history: &self.history,
             target: self.target,
+            added: &self.added,
         }
     }
 
@@ -325,4 +328,27 @@ fn start_with_an_unmet_minimum_then_priority_then_streak() {
     assert_eq!(start_here(&today), Some(2));
     assert_eq!(start_here(&[(MetFull, 0, 1), (MetMin, 1, 1)]), Some(1));
     assert_eq!(start_here(&[(MetFull, 0, 1), (Rest, 0, 1)]), None);
+}
+
+#[test]
+fn adding_work_later_never_creates_missed_days() {
+    // Both tasks done on the 2nd; two more added on the 6th.
+    let mut journey = Journey::new(EVERY_DAY, 1, 1, &[(2, 2)]);
+    journey.target = Some(d(4));
+    journey.added = vec![(march(2), d(2)), (march(6), d(2))];
+    let everyone = BTreeMap::new();
+    let days = journey.timeline(&everyone).days(march(7));
+    let statuses: Vec<_> = days.iter().map(|day| day.status).collect();
+    use DayStatus::{MetFull, Missed, NotScheduled, Pending};
+    assert_eq!(
+        statuses,
+        [
+            MetFull,
+            NotScheduled,
+            NotScheduled,
+            NotScheduled,
+            Missed,
+            Pending
+        ]
+    );
 }

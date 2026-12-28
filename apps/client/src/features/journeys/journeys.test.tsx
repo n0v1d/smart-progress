@@ -54,6 +54,8 @@ const journey = {
   week: null,
   consistency: null,
   neglected: false,
+  nearly_done: false,
+  next_task: null,
   today: {
     date: "2026-12-28",
     credit: "0",
@@ -125,6 +127,8 @@ async function start(handle: (sent: Sent) => unknown, journeys: object[] = [jour
     if (sent.path === "/api/v1/journeys") return reply({ items: journeys });
     if (sent.path === "/api/v1/categories") return reply({ items: [] });
     if (sent.path.includes("/history")) return reply({ items: [], next_cursor: null });
+    if (sent.path.endsWith("/tasks")) return reply({ items: [], journey });
+    if (sent.path.endsWith("/milestones")) return reply({ items: [], overall: null, journey });
     return reply(journey);
   });
   render(

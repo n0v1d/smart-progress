@@ -91,6 +91,14 @@ pub struct Named {
     pub name: String,
 }
 
+/// What to do next in one active journey.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct NextAction {
+    pub id: Uuid,
+    pub name: String,
+    pub step: String,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Dashboard {
     pub date: NaiveDate,
@@ -109,6 +117,9 @@ pub struct Dashboard {
     /// Finished in the last 30 days.
     pub completed: Vec<Named>,
     pub neglected: Vec<Named>,
+    /// Active and at least 80 percent done.
+    pub nearly_done: Vec<Named>,
+    pub next_actions: Vec<NextAction>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -116,7 +127,7 @@ pub struct HeatCell {
     pub date: NaiveDate,
     /// 0 (nothing) to 4.
     pub level: u8,
-    /// `rest`, `excused`, `frozen`, `missed` or `paused`.
+    /// `rest`, `excused`, `frozen`, `missed`, `paused` or `milestone`.
     pub mark: Option<String>,
 }
 
@@ -156,6 +167,8 @@ pub struct DayJourney {
     /// A day off set on this journey alone.
     pub off: Option<String>,
     pub entries: Vec<DayEntry>,
+    /// Tasks ticked on this day.
+    pub tasks: Vec<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -396,17 +409,25 @@ pub async fn dashboard(pool: &PgPool, user_id: Uuid) -> Result<Dashboard, ApiErr
     let zone = journeys::timezone(&judgement.user.timezone)?;
 
     // Still open, and last worked on.
-    let last = judgement
+    let entered = judgement
         .entries
         .iter()
         .filter(|e| e.voided_at.is_none())
-        .filter(|e| {
+        .map(|e| (e.occurred_at, e.journey_id));
+    let ticked = judgement
+        .tasks
+        .iter()
+        .filter(|t| t.completed_on.is_some())
+        .filter_map(|t| Some((t.completed_at?, t.journey_id)));
+    let last = entered
+        .chain(ticked)
+        .filter(|(_, journey)| {
             views
                 .iter()
-                .any(|j| j.id == e.journey_id && j.status == "active")
+                .any(|j| j.id == *journey && j.status == "active")
         })
-        .max_by_key(|e| (e.occurred_at, e.sequence))
-        .map(|e| e.journey_id);
+        .max_by_key(|(at, _)| *at)
+        .map(|(_, journey)| journey);
 
     let month = today - Days::new(30);
     let mut deadlines: Vec<Deadline> = views
@@ -440,6 +461,22 @@ pub async fn dashboard(pool: &PgPool, user_id: Uuid) -> Result<Dashboard, ApiErr
             .is_some_and(|at| at.with_timezone(&zone).date_naive() > month)
     });
     let neglected = named(&|j| j.neglected);
+    let nearly_done = named(&|j| j.nearly_done);
+    // What was written down wins over what the task list suggests.
+    let next_actions = views
+        .iter()
+        .filter(|j| j.status == "active")
+        .filter_map(|j| {
+            let step = Some(j.next_action.clone())
+                .filter(|step| !step.is_empty())
+                .or_else(|| j.next_task.as_ref().map(|t| t.title.clone()))?;
+            Some(NextAction {
+                id: j.id,
+                name: j.name.clone(),
+                step,
+            })
+        })
+        .collect();
 
     Ok(Dashboard {
         date: today,
@@ -458,6 +495,8 @@ pub async fn dashboard(pool: &PgPool, user_id: Uuid) -> Result<Dashboard, ApiErr
         deadlines,
         completed,
         neglected,
+        nearly_done,
+        next_actions,
     })
 }
 
@@ -511,6 +550,17 @@ pub async fn heatmap(
         Vec::new()
     };
 
+    // Days a milestone was reached are worth seeing over anything else.
+    let zone = journeys::timezone(&judgement.user.timezone)?;
+    let shown: Vec<Uuid> = judgement.journeys.iter().map(|j| j.row.id).collect();
+    let reached: Vec<NaiveDate> =
+        crate::db::projects::milestones(&mut db, user_id, request.journey_id)
+            .await?
+            .iter()
+            .filter(|m| shown.contains(&m.journey_id))
+            .filter_map(|m| Some(m.completed_at?.with_timezone(&zone).date_naive()))
+            .collect();
+
     let cells = from
         .iter_days()
         .take_while(|&d| d <= to)
@@ -527,6 +577,11 @@ pub async fn heatmap(
                     None => frozen.binary_search(&date).is_ok().then_some("frozen"),
                 };
                 (level, mark)
+            };
+            let mark = if reached.contains(&date) {
+                Some("milestone")
+            } else {
+                mark
             };
             (level > 0 || mark.is_some()).then(|| HeatCell {
                 date,
@@ -583,7 +638,13 @@ pub async fn day(pool: &PgPool, user_id: Uuid, date: NaiveDate) -> Result<DayVie
                 .collect();
             entries.sort_by_key(|(order, _)| *order);
             let off = j.own.get(&date).map(|e| e.name().to_owned());
-            if entries.is_empty() && !day.planned() && off.is_none() {
+            let ticked: Vec<String> = judgement
+                .tasks
+                .iter()
+                .filter(|t| t.journey_id == j.row.id && t.completed_on == Some(date))
+                .map(|t| t.title.clone())
+                .collect();
+            if entries.is_empty() && ticked.is_empty() && !day.planned() && off.is_none() {
                 return None;
             }
             Some(DayJourney {
@@ -599,6 +660,7 @@ pub async fn day(pool: &PgPool, user_id: Uuid, date: NaiveDate) -> Result<DayVie
                 min_target: day.targets.map(|(_, min)| amount(min)),
                 off,
                 entries: entries.into_iter().map(|(_, entry)| entry).collect(),
+                tasks: ticked,
             })
         })
         .collect();

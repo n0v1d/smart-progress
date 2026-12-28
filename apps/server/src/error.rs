@@ -60,6 +60,10 @@ pub enum ApiError {
     StaleRevision,
     #[error("that status change is not possible")]
     InvalidTransition,
+    #[error("the task waits for another")]
+    Blocked,
+    #[error("too many journeys are active")]
+    ActiveLimit,
     /// The cause is logged and never sent to the client.
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -142,6 +146,16 @@ impl ApiError {
                 S::CONFLICT,
                 "invalid_transition",
                 "The journey cannot move to that status",
+            ),
+            Self::Blocked => (
+                S::CONFLICT,
+                "task_blocked",
+                "Finish what this task needs first",
+            ),
+            Self::ActiveLimit => (
+                S::CONFLICT,
+                "active_limit_reached",
+                "You are at your limit of active journeys. Complete, pause or archive one first, or raise the limit in Preferences",
             ),
             Self::Database(_) | Self::Unexpected(_) => (
                 S::INTERNAL_SERVER_ERROR,

@@ -2,6 +2,7 @@ import type { User } from "@momentum/shared-types";
 import { cn } from "@momentum/ui";
 import {
   LayoutDashboard,
+  Lightbulb,
   MonitorSmartphone,
   Server,
   SlidersHorizontal,
@@ -15,6 +16,7 @@ import type { ServerConfig } from "../../lib/native";
 import { ServerStatus } from "../connection/ServerStatus";
 import { DashboardPage } from "../daily/DashboardPage";
 import { TodayPage } from "../daily/TodayPage";
+import { IdeasPage, StartIdeaPage } from "../ideas/IdeasPage";
 import { EditJourneyPage, JourneyPage, NewJourneyPage } from "../journeys/JourneyPage";
 import { JourneysPage } from "../journeys/JourneysPage";
 import { AccountPage } from "../settings/AccountPage";
@@ -36,6 +38,7 @@ const SECTIONS = [
   { path: "/today", label: "Today", icon: Sun },
   { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { path: "/journeys", label: "Journeys", icon: Target },
+  { path: "/ideas", label: "Ideas", icon: Lightbulb },
   { path: "/preferences", label: "Preferences", icon: SlidersHorizontal },
   { path: "/account", label: "Account", icon: UserRound },
   { path: "/devices", label: "Devices", icon: MonitorSmartphone },
@@ -81,6 +84,8 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
               <Route path="/today" element={<TodayPage />} />
               <Route path="/dashboard" element={<DashboardPage user={user} />} />
               <Route path="/journeys" element={<JourneysPage />} />
+              <Route path="/ideas" element={<IdeasPage />} />
+              <Route path="/ideas/:id/start" element={<StartIdeaPage user={user} />} />
               <Route path="/journeys/new" element={<NewJourneyPage user={user} />} />
               <Route path="/journeys/:id" element={<JourneyPage user={user} />} />
               <Route path="/journeys/:id/edit" element={<EditJourneyPage user={user} />} />

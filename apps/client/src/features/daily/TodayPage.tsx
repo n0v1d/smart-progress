@@ -19,6 +19,7 @@ import { LogForm } from "../journeys/LogForm";
 import { MomentumLine } from "../journeys/MomentumLine";
 import { canQuickAdd, QuickAdd } from "../journeys/QuickAdd";
 import { useRefresh } from "../journeys/queries";
+import { tasksKey, useListChange } from "../projects/queries";
 import { DaysOff, useDaysChanged } from "./DaysOff";
 import { Loading } from "./Loading";
 import { useToday } from "./queries";
@@ -236,8 +237,10 @@ function Row({
             />
           )}
           <span className="text-muted text-xs tabular-nums">{facts.join(" · ")}</span>
-          {journey.next_action && (
-            <span className="truncate text-xs">Next: {journey.next_action}</span>
+          {(journey.next_action || journey.next_task) && (
+            <span className="truncate text-xs">
+              Next: {journey.next_action || journey.next_task?.title}
+            </span>
           )}
         </div>
         {skippable && (
@@ -250,7 +253,7 @@ function Row({
             Not today
           </Button>
         )}
-        {journey.status === "active" && (
+        {journey.status === "active" && metric.kinds.length > 0 && (
           <Button
             variant="ghost"
             aria-expanded={panel === "log"}
@@ -261,10 +264,38 @@ function Row({
           </Button>
         )}
         {canQuickAdd(journey) && <QuickAdd journey={journey} onLogged={onLogged} />}
+        {journey.status === "active" && metric.method === "tasks" && journey.next_task && (
+          <TickNext journeyId={journey.id} task={journey.next_task} />
+        )}
       </div>
       {panel === "log" && <LogForm journey={journey} metric={metric} onLogged={onLogged} />}
       {panel === "skip" && <Skip journey={journey} date={date} />}
     </li>
+  );
+}
+
+/** Ticks the suggested task without opening the journey. */
+function TickNext({ journeyId, task }: { journeyId: string; task: { id: string; title: string } }) {
+  const tick = useListChange(tasksKey(journeyId), (id: string, key) =>
+    dataFrom(
+      api.POST("/api/v1/tasks/{id}/completion", {
+        params: { path: { id }, header: idempotent(key) },
+        body: { done: true },
+      }),
+    ),
+  );
+  return (
+    <>
+      <Button
+        variant="secondary"
+        aria-label={`Done: ${task.title}`}
+        disabled={tick.isPending}
+        onClick={() => tick.mutate(task.id)}
+      >
+        Done
+      </Button>
+      <ErrorNote error={tick.error} />
+    </>
   );
 }
 

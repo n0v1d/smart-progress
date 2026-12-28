@@ -9,6 +9,7 @@ pub mod progress;
 pub mod schedule;
 pub mod status;
 pub mod streaks;
+pub mod tasks;
 pub mod tracking;
 
 pub use rust_decimal::Decimal;

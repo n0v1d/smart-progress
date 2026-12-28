@@ -67,7 +67,17 @@ pub struct Journey {
     pub consistency: Option<u32>,
     /// Active, but left alone for a while.
     pub neglected: bool,
+    /// Active and at least 80 percent done.
+    pub nearly_done: bool,
+    /// The first task that is neither done nor waiting for another.
+    pub next_task: Option<TaskRef>,
     pub links: Vec<JourneyLink>,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct TaskRef {
+    pub id: Uuid,
+    pub title: String,
 }
 
 /// Amounts are decimal strings, so nothing is lost to floating point.
@@ -195,7 +205,7 @@ pub fn entry_error(invalid: momentum_domain::tracking::Invalid) -> ApiError {
     amount_error("amount", invalid)
 }
 
-fn check_measure(
+pub(crate) fn check_measure(
     method: Method,
     measure: &Measure,
 ) -> Result<(Decimal, Option<Decimal>), ApiError> {
@@ -205,14 +215,25 @@ fn check_measure(
     let target = method
         .target(measure.target_value)
         .map_err(|e| amount_error("target_value", e))?;
-    Ok((measure.start_value, target))
+    let start = if method.takes_entries() {
+        measure.start_value
+    } else {
+        Decimal::ZERO
+    };
+    Ok((start, target))
 }
 
-fn check_plan(method: Method, plan: Option<&Plan>) -> Result<(), ApiError> {
+pub(crate) fn check_plan(method: Method, plan: Option<&Plan>) -> Result<(), ApiError> {
     use momentum_domain::schedule::Invalid as I;
     let Some(plan) = plan else {
         return Ok(());
     };
+    if method == Method::Milestones {
+        return Err(ApiError::field(
+            "schedule.full_target",
+            "Milestones have no daily plan.",
+        ));
+    }
     plan.check(method).map_err(|invalid| match invalid {
         I::NoDays => ApiError::field("schedule.weekdays", "Choose at least one day."),
         I::BadTimesPerWeek => ApiError::field("schedule.times_per_week", "Choose 1 to 7."),
@@ -393,6 +414,16 @@ pub async fn views(
             });
             journey.consistency = days::consistency(&judged.days);
             journey.neglected = row.status == "active" && days::neglected(&judged.days);
+            journey.nearly_done = row.status == "active"
+                && judged
+                    .primary
+                    .target_value
+                    .and_then(|target| progress::percent(judged.history.current, target))
+                    .is_some_and(progress::nearly_done);
+            journey.next_task = judged.next_task.as_ref().map(|(id, title)| TaskRef {
+                id: *id,
+                title: title.clone(),
+            });
             Ok(journey)
         })
         .collect()
@@ -440,6 +471,8 @@ fn view(
         week: None,
         consistency: None,
         neglected: false,
+        nearly_done: false,
+        next_task: None,
         links,
     }
 }
@@ -477,6 +510,9 @@ pub async fn create(
         Begin::Repeat(saved) => return Ok(saved),
         Begin::New(write) => write,
     };
+    if status == Status::Active {
+        check_active_limit(&mut write).await?;
+    }
     let date = today(&mut write.tx, user_id).await?;
     let category = category_id(&mut write, details.category.as_deref()).await?;
     check_cover(&mut write, details.cover_file_id).await?;
@@ -631,6 +667,9 @@ pub async fn transition(
     if !from.can_become(next) {
         return Err(ApiError::InvalidTransition);
     }
+    if next == Status::Active {
+        check_active_limit(&mut write).await?;
+    }
 
     sqlx::query(
         "UPDATE journeys SET status = $3,
@@ -647,6 +686,38 @@ pub async fn transition(
     .await?;
 
     let date = today(&mut write.tx, user_id).await?;
+    change_state(&mut write, id, next, date).await?;
+
+    let journey = one(&mut write.tx, user_id, id).await?;
+    write.finish(StatusCode::OK, &journey).await
+}
+
+/// Refuses one more active journey than the user allows themselves.
+pub async fn check_active_limit(write: &mut Write<'_>) -> Result<(), ApiError> {
+    let limit = users::get(&mut *write.tx, write.user_id)
+        .await?
+        .active_limit;
+    let active: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM journeys
+         WHERE user_id = $1 AND status = 'active' AND deleted_at IS NULL",
+    )
+    .bind(write.user_id)
+    .fetch_one(&mut *write.tx)
+    .await?;
+    if active >= i64::from(limit) {
+        return Err(ApiError::ActiveLimit);
+    }
+    Ok(())
+}
+
+/// Closes the span of the state being left and opens one for the new state.
+pub async fn change_state(
+    write: &mut Write<'_>,
+    id: Uuid,
+    next: Status,
+    date: NaiveDate,
+) -> Result<(), ApiError> {
+    let user_id = write.user_id;
     // The day it starts again belongs to the new state.
     let yesterday = date.checked_sub_days(Days::new(1)).unwrap_or(date);
     sqlx::query(
@@ -667,14 +738,11 @@ pub async fn transition(
     .bind(id)
     .execute(&mut *write.tx)
     .await?;
-    open_span(&mut write, id, next, date).await?;
-
-    let journey = one(&mut write.tx, user_id, id).await?;
-    write.finish(StatusCode::OK, &journey).await
+    open_span(write, id, next, date).await
 }
 
 /// Records that the journey's days do not count while in this state.
-async fn open_span(
+pub(crate) async fn open_span(
     write: &mut Write<'_>,
     journey_id: Uuid,
     status: Status,
@@ -739,6 +807,12 @@ pub async fn add_metric(
         Begin::Repeat(saved) => return Ok(saved),
         Begin::New(write) => write,
     };
+    if !method.takes_entries() {
+        return Err(ApiError::field(
+            "method",
+            "Tasks and milestones can only be the main measure.",
+        ));
+    }
     let journey = one(&mut write.tx, user_id, journey_id).await?;
     if journey.other_metrics.len() >= 5 {
         return Err(ApiError::field(
@@ -792,7 +866,10 @@ pub async fn delete_metric(
     write.finish(StatusCode::OK, &journey).await
 }
 
-async fn category_id(write: &mut Write<'_>, name: Option<&str>) -> Result<Option<Uuid>, ApiError> {
+pub(crate) async fn category_id(
+    write: &mut Write<'_>,
+    name: Option<&str>,
+) -> Result<Option<Uuid>, ApiError> {
     Ok(match name {
         Some(name) => {
             Some(journeys::category(&mut write.tx, write.user_id, name, write.seq).await?)
@@ -802,7 +879,7 @@ async fn category_id(write: &mut Write<'_>, name: Option<&str>) -> Result<Option
 }
 
 /// The cover must be a file this user uploaded.
-async fn check_cover(write: &mut Write<'_>, file: Option<Uuid>) -> Result<(), ApiError> {
+pub(crate) async fn check_cover(write: &mut Write<'_>, file: Option<Uuid>) -> Result<(), ApiError> {
     let Some(file) = file else {
         return Ok(());
     };
@@ -822,7 +899,7 @@ async fn check_cover(write: &mut Write<'_>, file: Option<Uuid>) -> Result<(), Ap
     }
 }
 
-async fn insert_metric(
+pub(crate) async fn insert_metric(
     write: &mut Write<'_>,
     journey_id: Uuid,
     method: Method,
@@ -849,7 +926,7 @@ async fn insert_metric(
     Ok(())
 }
 
-async fn replace_links(
+pub(crate) async fn replace_links(
     write: &mut Write<'_>,
     journey_id: Uuid,
     links: &[JourneyLink],
@@ -876,7 +953,7 @@ async fn replace_links(
 }
 
 /// Applies from today. Earlier days keep the plan they had.
-async fn save_plan(
+pub(crate) async fn save_plan(
     write: &mut Write<'_>,
     journey_id: Uuid,
     plan: Option<&Plan>,

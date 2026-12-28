@@ -17,6 +17,10 @@ pub enum Method {
     /// A percentage typed in by hand.
     Percentage,
     Custom,
+    /// Worked out from ticked tasks.
+    Tasks,
+    /// Worked out from weighted milestones.
+    Milestones,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +43,8 @@ impl Method {
             "habit" => Some(Self::Habit),
             "percentage" => Some(Self::Percentage),
             "custom" => Some(Self::Custom),
+            "tasks" => Some(Self::Tasks),
+            "milestones" => Some(Self::Milestones),
             _ => None,
         }
     }
@@ -51,7 +57,15 @@ impl Method {
             Self::Habit => "habit",
             Self::Percentage => "percentage",
             Self::Custom => "custom",
+            Self::Tasks => "tasks",
+            Self::Milestones => "milestones",
         }
+    }
+
+    /// Whether progress is typed in as entries, rather than worked out from
+    /// tasks or milestones.
+    pub fn takes_entries(self) -> bool {
+        !matches!(self, Self::Tasks | Self::Milestones)
     }
 
     /// Whether this kind of event makes sense for this method.
@@ -60,6 +74,7 @@ impl Method {
             Self::Percentage => kind != Kind::Add,
             Self::Habit => kind != Kind::Set,
             Self::Count | Self::Pages | Self::Time | Self::Custom => true,
+            Self::Tasks | Self::Milestones => false,
         }
     }
 
@@ -98,8 +113,9 @@ impl Method {
     /// has none, and the others may be open-ended.
     pub fn target(self, given: Option<Decimal>) -> Result<Option<Decimal>, Invalid> {
         match (self, given) {
-            (Self::Percentage, _) => Ok(Some(Decimal::ONE_HUNDRED)),
-            (Self::Habit, _) | (_, None) => Ok(None),
+            (Self::Percentage | Self::Milestones, _) => Ok(Some(Decimal::ONE_HUNDRED)),
+            // The total of a task list is the weight of its tasks.
+            (Self::Habit | Self::Tasks, _) | (_, None) => Ok(None),
             (_, Some(target)) if target <= Decimal::ZERO => Err(Invalid::NotPositive),
             (_, Some(target)) => self.check_value(target).map(|()| Some(target)),
         }

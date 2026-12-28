@@ -90,6 +90,9 @@ pub struct Timeline<'a> {
     pub everyone: &'a BTreeMap<NaiveDate, Exception>,
     pub history: &'a History,
     pub target: Option<Decimal>,
+    /// For a target that has grown, as a task list does: what was added, and
+    /// when. Empty otherwise.
+    pub added: &'a [(NaiveDate, Decimal)],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -185,6 +188,17 @@ impl Timeline<'_> {
             .map(|span| (span.reason, span.from == date))
     }
 
+    /// The overall target as it stood on a day.
+    pub fn target_on(&self, date: NaiveDate) -> Option<Decimal> {
+        let later: Decimal = self
+            .added
+            .iter()
+            .filter(|(on, _)| *on > date)
+            .map(|(_, amount)| *amount)
+            .sum();
+        self.target.map(|target| target - later)
+    }
+
     pub fn day(&self, date: NaiveDate, today: NaiveDate) -> Day {
         let credit = self.history.credit(date);
         let span = self.span(date);
@@ -195,10 +209,11 @@ impl Timeline<'_> {
 
         let plan = self.plan(date);
         let before = self.history.before(date);
-        let finished = self.target.is_some_and(|target| before >= target);
+        let target = self.target_on(date);
+        let finished = target.is_some_and(|target| before >= target);
         let targets = plan
             .filter(|_| !finished)
-            .map(|plan| plan.day_targets(self.target, before));
+            .map(|plan| plan.day_targets(target, before));
         let met = match targets {
             Some((full, _)) if running && credit >= full => Met::Full,
             Some((_, min)) if running && credit >= min => Met::Minimum,

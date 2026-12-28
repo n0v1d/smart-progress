@@ -6,20 +6,26 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use chrono::{NaiveDate, Utc};
 use momentum_domain::{
     days::{Day, Exception, Inactive, Span, Timeline, Version},
-    events,
+    events::{self, Kind},
     schedule::{Mode, Plan},
     streaks::{self, Everything, JourneyStreak, Overall},
+    tasks,
+    tracking::Method,
 };
+use rust_decimal::Decimal;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::{
     db::{
         days, events::EventRow, journeys, journeys::JourneyRow, journeys::MetricRow,
-        journeys::ScheduleRow, users, users::User,
+        journeys::ScheduleRow, projects as store, projects::TaskRow, users, users::User,
     },
     error::ApiError,
-    services::journeys::{domain_event, timezone},
+    services::{
+        journeys::{domain_event, timezone},
+        projects,
+    },
 };
 
 /// One journey with its days worked out.
@@ -31,6 +37,10 @@ pub struct Judged {
     pub own: BTreeMap<NaiveDate, Exception>,
     /// The primary metric replayed.
     pub history: events::History,
+    /// When each task was added, for a target that grows.
+    pub added: Vec<(NaiveDate, Decimal)>,
+    /// The task to suggest doing next.
+    pub next_task: Option<(Uuid, String)>,
     /// From the first plan or entry to today.
     pub days: Vec<Day>,
     pub streak: Option<JourneyStreak>,
@@ -46,6 +56,7 @@ impl Judged {
             everyone,
             history: &self.history,
             target: self.primary.target_value,
+            added: &self.added,
         }
     }
 
@@ -67,6 +78,8 @@ pub struct Judgement {
     /// Every entry, by metric.
     pub log: HashMap<Uuid, Vec<events::Event>>,
     pub entries: Vec<EventRow>,
+    /// Every task, for the days they were ticked.
+    pub tasks: Vec<TaskRow>,
     /// Measures whose amounts are minutes.
     pub time_metrics: HashSet<Uuid>,
 }
@@ -112,6 +125,45 @@ fn plan_from(row: &ScheduleRow) -> Option<Plan> {
     })
 }
 
+/// A task list's progress, as the rules for entries expect it: the total weight,
+/// each tick as work on its day, and what was added when.
+fn from_tasks(
+    rows: &[&TaskRow],
+    tree: &[tasks::Task],
+) -> (Decimal, events::History, Vec<(NaiveDate, Decimal)>) {
+    let (_, total) = tasks::progress(tree);
+    let mut before_tracking = Decimal::ZERO;
+    let mut ticks = Vec::new();
+    let mut added = Vec::new();
+    for (i, (row, sequence)) in rows.iter().zip(1..).enumerate() {
+        if !tasks::is_leaf(tree, i) {
+            continue;
+        }
+        let weight = Decimal::from(row.weight);
+        match (row.completed_at, row.completed_on) {
+            // Part of the total and of the start from the very beginning.
+            (Some(_), None) => before_tracking += weight,
+            (Some(at), Some(on)) => {
+                added.push((row.added_on, weight));
+                ticks.push(events::Event {
+                    kind: Kind::Add,
+                    amount: weight,
+                    occurred_at: at,
+                    sequence,
+                    local_date: on,
+                    voided: false,
+                });
+            }
+            (None, _) => added.push((row.added_on, weight)),
+        }
+    }
+    (
+        Decimal::from(total),
+        events::fold(before_tracking, &ticks),
+        added,
+    )
+}
+
 pub async fn judge(
     db: &mut PgConnection,
     user_id: Uuid,
@@ -128,6 +180,9 @@ pub async fn judge(
     let spans = journeys::spans(db, user_id, only).await?;
     let exceptions = days::exceptions(db, user_id).await?;
     let entries = crate::db::events::list(db, user_id, only).await?;
+    let task_rows = store::tasks(db, user_id, only).await?;
+    let needs = store::needs(db, user_id, only).await?;
+    let milestones = store::milestones(db, user_id, only).await?;
 
     let mut log: HashMap<Uuid, Vec<events::Event>> = HashMap::new();
     for row in &entries {
@@ -148,6 +203,7 @@ pub async fn judge(
         journeys: Vec::with_capacity(rows.len()),
         today,
         entries: Vec::new(),
+        tasks: Vec::new(),
         log: HashMap::new(),
         time_metrics: metrics
             .iter()
@@ -157,15 +213,37 @@ pub async fn judge(
         user,
     };
     for row in rows {
-        let primary = metrics
+        let mut primary = metrics
             .iter()
             .find(|m| m.journey_id == row.id && m.is_primary)
             .cloned()
             .ok_or_else(|| ApiError::Unexpected(format!("journey {} has no metric", row.id)))?;
-        let history = events::fold(
-            primary.start_value,
-            log.get(&primary.id).map_or(&[][..], Vec::as_slice),
-        );
+        let own_tasks: Vec<&TaskRow> = task_rows
+            .iter()
+            .filter(|t| t.journey_id == row.id)
+            .collect();
+        let tree = projects::tree(&own_tasks, &needs);
+        let next_task = tasks::next(&tree).map(|i| (own_tasks[i].id, own_tasks[i].title.clone()));
+        let mut added = Vec::new();
+        let history = match Method::from_name(&primary.method) {
+            Some(Method::Tasks) => {
+                let (total, history, grown) = from_tasks(&own_tasks, &tree);
+                primary.target_value = Some(total);
+                added = grown;
+                history
+            }
+            Some(Method::Milestones) => {
+                let own: Vec<_> = milestones
+                    .iter()
+                    .filter(|m| m.journey_id == row.id)
+                    .collect();
+                events::fold(projects::overall(&own).unwrap_or_default(), &[])
+            }
+            _ => events::fold(
+                primary.start_value,
+                log.get(&primary.id).map_or(&[][..], Vec::as_slice),
+            ),
+        };
         let mut judged = Judged {
             versions: schedules
                 .iter()
@@ -189,6 +267,8 @@ pub async fn judge(
             own: exceptions_for(Some(row.id)),
             primary,
             history,
+            added,
+            next_task,
             days: Vec::new(),
             streak: None,
             row,
@@ -207,5 +287,6 @@ pub async fn judge(
     }
     judgement.log = log;
     judgement.entries = entries;
+    judgement.tasks = task_rows;
     Ok(judgement)
 }

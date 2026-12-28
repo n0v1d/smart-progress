@@ -12,7 +12,7 @@ import { useJourneys } from "./queries";
 
 const GROUPS = [
   { label: "Active", statuses: ["active", "paused"] },
-  { label: "Planned and ideas", statuses: ["planned", "idea"] },
+  { label: "Planned", statuses: ["planned"] },
   { label: "Completed", statuses: ["completed"] },
   { label: "Archived", statuses: ["archived", "discontinued"] },
 ];
@@ -110,6 +110,7 @@ function Row({ journey }: { journey: Journey }) {
               {formatProgress(metric)}
               {typeof metric.percent === "number" &&
                 metric.method !== "percentage" &&
+                metric.method !== "milestones" &&
                 ` · ${metric.percent}%`}
             </span>
           </span>
@@ -127,6 +128,7 @@ function Row({ journey }: { journey: Journey }) {
                 : "Nothing planned today"
               : STATUS_LABELS[journey.status]}
             {journey.streak && journey.streak.current > 0 && ` · ${formatStreak(journey.streak)}`}
+            {journey.nearly_done && " · Nearly there"}
           </span>
         </span>
       </Link>

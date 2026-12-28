@@ -139,6 +139,14 @@ a moment (`DateTime<Utc>`) becomes a date only after you choose a timezone.
 `pg_dump` writes the database to a file; `restore.sh` loads it into a **new** database and renames it over
 the old one only if that worked, so a broken backup cannot destroy good data.
 
+## Learned while building M5
+
+- **A dependency graph and deadlock.** "This waits for that" is a directed graph. If you can follow the arrows back to where you started, nothing on that loop can ever be done. `tasks::deadlocked` finds it with a depth-first search that marks each node _being visited_ or _cleared_; meeting a node that is still being visited means a loop. A parent also "waits for" its subtasks, so the same search covers both.
+- **Composite foreign keys.** `FOREIGN KEY (user_id, journey_id, parent_id) REFERENCES tasks (user_id, journey_id, id)` makes PostgreSQL itself refuse a subtask whose parent is in another journey or belongs to someone else.
+- **Soft delete.** Deleting sets `deleted_at` instead of removing the row. Other devices can later be told it is gone (milestone 9).
+- **Deriving instead of recording.** A tick is stored once, on the task. The judge turns ticks into the same "events" the streak rules already understand, so tasks got streaks and heatmap colour without a second set of rules.
+- **A total that grows.** A day in March must be judged against the tasks that existed in March, or adding a task today would retroactively create missed days. `Timeline::target_on` subtracts what was added later.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

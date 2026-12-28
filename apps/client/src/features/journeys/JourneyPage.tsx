@@ -9,6 +9,8 @@ import { ConfirmButton, ErrorNote } from "../../components";
 import { api, dataFrom, ensureOk } from "../../lib/api";
 import { idempotent, useOperationKey } from "../../lib/operation";
 import { Heatmap } from "../daily/Heatmap";
+import { Milestones } from "../projects/Milestones";
+import { Tasks } from "../projects/Tasks";
 import { CoverImage } from "./CoverImage";
 import { accentStyle, actionLabel, ICONS, STATUS_LABELS } from "./catalog";
 import { formatAmount, formatDay, formatDone, formatProgress, plural } from "./format";
@@ -168,6 +170,7 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
               {STATUS_LABELS[journey.status]}
               {journey.category && ` · ${journey.category}`}
               {journey.deadline && ` · Due ${formatDay(journey.deadline)}`}
+              {journey.nearly_done && " · Nearly there"}
             </p>
           </div>
           <Button variant="secondary" onClick={() => navigate(`/journeys/${journey.id}/edit`)}>
@@ -189,11 +192,12 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
               {metric.percent}% complete
               {metric.remaining &&
                 metric.method !== "percentage" &&
+                metric.method !== "milestones" &&
                 ` · ${formatAmount(metric.remaining, metric)} left`}
             </p>
           </>
         )}
-        {journey.status === "active" && (
+        {journey.status === "active" && metric.method !== "milestones" && (
           <p className="tabular-nums">
             {today.scheduled && today.full_target && today.min_target
               ? `Today: ${formatDone(today.credit, today.full_target, metric)} (minimum ${shortAmount(today.min_target, metric)})`
@@ -208,12 +212,30 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
             </Button>
           </div>
         )}
-        {journey.status !== "archived" && <LogForm journey={journey} metric={metric} />}
+        {journey.status !== "archived" && metric.kinds.length > 0 && (
+          <LogForm journey={journey} metric={metric} />
+        )}
       </section>
 
-      {journey.next_action && (
+      {nextStep(journey) && (
         <Section title="Next action">
-          <p className="select-text">{journey.next_action}</p>
+          <p className="select-text">{nextStep(journey)}</p>
+        </Section>
+      )}
+
+      {metric.method === "milestones" && (
+        <Section title="Milestones">
+          <Milestones journey={journey} />
+        </Section>
+      )}
+
+      <Section title="Tasks">
+        <Tasks journey={journey} />
+      </Section>
+
+      {metric.method !== "milestones" && (
+        <Section title="Milestones">
+          <Milestones journey={journey} />
         </Section>
       )}
 
@@ -249,9 +271,11 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
         </Section>
       )}
 
-      <Section title="History">
-        <History journey={journey} />
-      </Section>
+      {(metric.kinds.length > 0 || journey.other_metrics.length > 0) && (
+        <Section title="History">
+          <History journey={journey} />
+        </Section>
+      )}
 
       <section className="flex flex-col gap-3 border-border border-t pt-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -289,6 +313,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   );
+}
+
+/** What was written down, or else what the task list suggests. */
+function nextStep(journey: Journey) {
+  return journey.next_action || journey.next_task?.title;
 }
 
 /** A second amount in the same sentence does not need its unit again. */

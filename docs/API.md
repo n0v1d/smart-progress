@@ -91,10 +91,10 @@ errors. Repeating a key returns the first answer; reusing it for a different req
 
 | Method and path                                                                          | M   |
 | ---------------------------------------------------------------------------------------- | --- |
-| `GET /journeys/{id}/tasks` · `POST /tasks` · `PATCH /tasks/{id}` · `DELETE /tasks/{id}`  | 5   |
-| `POST /tasks/{id}/complete` · `POST /tasks/{id}/reopen` · `PUT /tasks/{id}/dependencies` | 5   |
-| `GET /journeys/{id}/milestones` · `POST /milestones` · `PATCH` · `DELETE`                | 5   |
-| `GET /ideas` · `POST /ideas` · `PATCH /ideas/{id}` · `POST /ideas/{id}/convert`          | 5   |
+| `GET` · `POST /journeys/{id}/tasks`                                                      | 5   |
+| `PUT` · `DELETE /tasks/{id}` · `POST /tasks/{id}/completion`                             | 5   |
+| `GET` · `POST /journeys/{id}/milestones` · `PUT` · `DELETE /milestones/{id}`             | 5   |
+| `GET` · `POST /ideas` · `PUT /ideas/{id}` · `POST /ideas/{id}/start`                     | 5   |
 | `POST /focus-sessions` · `GET /focus-sessions` · `GET /focus-sessions/current`           | 6   |
 | `POST /focus-sessions/{id}/pause` · `/resume` · `/stop` · `PATCH /focus-sessions/{id}`   | 6   |
 | `GET /journal` · `POST /journal` · `PATCH /journal/{id}` · `DELETE /journal/{id}`        | 6   |
@@ -118,6 +118,13 @@ Notes on the M2 endpoints:
 - Bootstrap takes `setup_code`, the server's `BOOTSTRAP_TOKEN`.
 - Sign-in answers carry `access_token`, `expires_in`, `refresh_token`, `device_id` and `user`. Only the desktop core receives them.
 - They need no `Idempotency-Key`: repeating any of them leaves the same state. Keys arrive with progress writes in M3.
+
+Notes on the M5 endpoints:
+
+- Task and milestone writes answer with the whole list and the journey, so the screen needs no second request.
+- `PUT` on a task, milestone or idea needs the `base_revision` it was edited from.
+- Errors: `task_blocked` (409) when ticking a task that waits for another; `active_limit_reached` (409) when one more journey would pass the user's limit.
+- Deleting an idea is deleting its journey.
 
 ## 3. Type generation
 

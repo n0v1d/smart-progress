@@ -62,6 +62,8 @@ function journey(id: string, name: string, today: object = {}) {
     week: null,
     consistency: 90,
     neglected: false,
+    nearly_done: false,
+    next_task: null,
     today: {
       date: "2026-12-28",
       credit: "0",
@@ -127,6 +129,8 @@ const dashboard = {
   deadlines: [{ id: "j1", name: "Video course", deadline: "2027-01-02", days_left: 5 }],
   completed: [],
   neglected: [],
+  nearly_done: [],
+  next_actions: [{ id: "j1", name: "Video course", step: "Watch lesson 27" }],
 };
 
 interface Sent {
@@ -190,6 +194,7 @@ function start() {
           full_target: "3",
           min_target: "1",
           off: null,
+          tasks: [],
           entries: [
             {
               id: "e1",

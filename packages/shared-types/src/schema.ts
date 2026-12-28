@@ -251,6 +251,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_ideas"];
+        put?: never;
+        post: operations["add_idea"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ideas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_idea"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ideas/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_idea"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journeys": {
         parameters: {
             query?: never;
@@ -316,6 +364,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journeys/{id}/milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_milestones"];
+        put?: never;
+        post: operations["add_milestone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journeys/{id}/reschedule": {
         parameters: {
             query?: never;
@@ -326,6 +390,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["reschedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_tasks"];
+        put?: never;
+        post: operations["add_task"];
         delete?: never;
         options?: never;
         head?: never;
@@ -414,6 +494,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/milestones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_milestone"];
+        post?: never;
+        delete: operations["delete_milestone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/progress-events": {
         parameters: {
             query?: never;
@@ -441,6 +537,38 @@ export interface paths {
         put?: never;
         /** Undo. The entry stays in the history and stops counting. */
         post: operations["void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_task"];
+        post?: never;
+        delete: operations["delete_task"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{id}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete_task"];
         delete?: never;
         options?: never;
         head?: never;
@@ -547,7 +675,10 @@ export interface components {
             global_streak: components["schemas"]["Streak"];
             /** Format: int32 */
             met_min: number;
+            /** @description Active and at least 80 percent done. */
+            nearly_done: components["schemas"]["Named"][];
             neglected: components["schemas"]["Named"][];
+            next_actions: components["schemas"]["NextAction"][];
             perfect_streak: components["schemas"]["Streak"];
             /** Format: int32 */
             planned: number;
@@ -583,6 +714,8 @@ export interface components {
              *     `paused` or `not_scheduled`.
              */
             status: string;
+            /** @description Tasks ticked on this day. */
+            tasks: string[];
             unit_label: string;
         };
         /** @description Days off of one kind in a row. */
@@ -667,7 +800,7 @@ export interface components {
              * @description 0 (nothing) to 4.
              */
             level: number;
-            /** @description `rest`, `excused`, `frozen`, `missed` or `paused`. */
+            /** @description `rest`, `excused`, `frozen`, `missed`, `paused` or `milestone`. */
             mark?: string | null;
         };
         Heatmap: {
@@ -683,6 +816,55 @@ export interface components {
             items: components["schemas"]["ProgressEntry"][];
             /** Format: uuid */
             next_cursor?: string | null;
+        };
+        Idea: {
+            accent: string;
+            category?: string | null;
+            /** @description A three-letter code such as `INR`. */
+            currency?: string | null;
+            description: string;
+            /** @description `easy`, `medium` or `hard`. */
+            difficulty?: string | null;
+            estimated_cost?: string | null;
+            icon: string;
+            /**
+             * Format: uuid
+             * @description The journey this is. Deleting that deletes the idea.
+             */
+            id: string;
+            links: components["schemas"]["JourneyLink"][];
+            name: string;
+            notes: string;
+            priority: string;
+            /** Format: int64 */
+            revision: number;
+            skills: string[];
+        };
+        IdeaFields: {
+            accent: string;
+            category?: string | null;
+            /** @description A three-letter code. Needed with a cost. */
+            currency?: string | null;
+            description?: string;
+            /** @description `easy`, `medium` or `hard`. */
+            difficulty?: string | null;
+            estimated_cost?: string | null;
+            icon: string;
+            links?: components["schemas"]["JourneyLink"][];
+            name: string;
+            notes?: string;
+            priority: string;
+            skills?: string[];
+        };
+        IdeaList: {
+            /**
+             * Format: int64
+             * @description Journeys running now, and how many the user allows.
+             */
+            active: number;
+            /** Format: int32 */
+            active_limit: number;
+            items: components["schemas"]["Idea"][];
         };
         Journey: {
             accent: string;
@@ -707,11 +889,14 @@ export interface components {
             metric: components["schemas"]["Metric"];
             motivation: string;
             name: string;
+            /** @description Active and at least 80 percent done. */
+            nearly_done: boolean;
             /** @description Active, but left alone for a while. */
             neglected: boolean;
             next_action: string;
             /** @description The statuses it can move to from here. */
             next_statuses: string[];
+            next_task?: components["schemas"]["TaskRef"] | null;
             other_metrics: components["schemas"]["Metric"][];
             /** @description `low`, `normal` or `high`. */
             priority: string;
@@ -810,6 +995,45 @@ export interface components {
             target_value?: string | null;
             unit_label: string;
         };
+        Milestone: {
+            /** Format: date */
+            completed_on?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description 0 to 100.
+             */
+            percent: number;
+            /** Format: int64 */
+            revision: number;
+            title: string;
+            /** Format: int32 */
+            weight: number;
+        };
+        MilestoneFields: {
+            /** Format: date */
+            due_date?: string | null;
+            /**
+             * Format: int32
+             * @description 0 to 100.
+             */
+            percent: number;
+            title: string;
+            /**
+             * Format: int32
+             * @description 1 to 1000.
+             */
+            weight: number;
+        };
+        MilestoneList: {
+            items: components["schemas"]["Milestone"][];
+            journey: components["schemas"]["Journey"];
+            /** @description The weighted percentage with two decimals. Empty without milestones. */
+            overall?: string | null;
+        };
         Named: {
             /** Format: uuid */
             id: string;
@@ -876,6 +1100,23 @@ export interface components {
             start_value: string;
             target_value?: string | null;
             unit_label: string;
+        };
+        NewTask: {
+            /** @description Finished before it was tracked: it counts, but not as work done today. */
+            done_before?: boolean;
+            /**
+             * Format: uuid
+             * @description Makes this a subtask.
+             */
+            parent_id?: string | null;
+            task: components["schemas"]["TaskFields"];
+        };
+        /** @description What to do next in one active journey. */
+        NextAction: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            step: string;
         };
         /** @description Error body in the `application/problem+json` format (RFC 9457). */
         Problem: {
@@ -950,6 +1191,15 @@ export interface components {
             weekdays?: number | null;
             weekly_target?: string | null;
         };
+        StartIdea: {
+            /** Format: int64 */
+            base_revision: number;
+            details: components["schemas"]["JourneyInput"];
+            /** @description How the journey will be measured. */
+            method: string;
+            /** @description `active` or `planned`. */
+            status: string;
+        };
         StoredFile: {
             /** Format: uuid */
             id: string;
@@ -961,6 +1211,63 @@ export interface components {
             current: number;
             /** @description `days` or `weeks`. */
             unit: string;
+        };
+        Task: {
+            /** @description Unfinished tasks in its way, including its parent's. */
+            blocked_by: string[];
+            /** @description Ticked, or for a task with subtasks, all of them are. */
+            done: boolean;
+            /**
+             * Format: date
+             * @description The day it counted as work. Empty when done before being tracked.
+             */
+            done_on?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            has_subtasks: boolean;
+            /** Format: uuid */
+            id: string;
+            /** @description The tasks it was set to wait for. */
+            needs: string[];
+            /**
+             * Format: uuid
+             * @description Set on a subtask.
+             */
+            parent_id?: string | null;
+            /** @description `low`, `normal` or `high`. */
+            priority: string;
+            /** Format: int64 */
+            revision: number;
+            title: string;
+            /** Format: int32 */
+            weight: number;
+        };
+        TaskCompletion: {
+            done: boolean;
+        };
+        TaskFields: {
+            /** Format: date */
+            due_date?: string | null;
+            /** @description Tasks to finish before this one. */
+            needs?: string[];
+            /** @description `low`, `normal` or `high`. */
+            priority: string;
+            title: string;
+            /**
+             * Format: int32
+             * @description 1 to 100.
+             */
+            weight: number;
+        };
+        TaskList: {
+            items: components["schemas"]["Task"][];
+            /** @description The journey with its numbers worked out again. */
+            journey: components["schemas"]["Journey"];
+        };
+        TaskRef: {
+            /** Format: uuid */
+            id: string;
+            title: string;
         };
         /** @description How today stands, in the user's timezone. */
         Today: {
@@ -1024,6 +1331,11 @@ export interface components {
             base_revision: number;
             to: string;
         };
+        UpdateIdea: {
+            /** Format: int64 */
+            base_revision: number;
+            idea: components["schemas"]["IdeaFields"];
+        };
         UpdateJourney: {
             /** Format: int64 */
             base_revision: number;
@@ -1046,6 +1358,16 @@ export interface components {
             week_start?: number | null;
             /** Format: int32 */
             working_days?: number | null;
+        };
+        UpdateMilestone: {
+            /** Format: int64 */
+            base_revision: number;
+            milestone: components["schemas"]["MilestoneFields"];
+        };
+        UpdateTask: {
+            /** Format: int64 */
+            base_revision: number;
+            task: components["schemas"]["TaskFields"];
         };
         User: {
             /** Format: int32 */
@@ -1606,6 +1928,152 @@ export interface operations {
             };
         };
     };
+    list_ideas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaList"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_idea: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdeaFields"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Idea"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_idea: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateIdea"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Idea"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_idea: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartIdea"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_journeys: {
         parameters: {
             query?: never;
@@ -1835,6 +2303,70 @@ export interface operations {
             };
         };
     };
+    list_milestones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneList"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_milestone: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MilestoneFields"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     reschedule: {
         parameters: {
             query?: never;
@@ -1857,6 +2389,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_tasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_task: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTask"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
             };
             422: {
                 headers: {
@@ -2064,6 +2660,80 @@ export interface operations {
             };
         };
     };
+    update_milestone: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMilestone"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneList"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_milestone: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneList"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     log: {
         parameters: {
             query?: never;
@@ -2127,6 +2797,115 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_task: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTask"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_task: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    complete_task: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCompletion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskList"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

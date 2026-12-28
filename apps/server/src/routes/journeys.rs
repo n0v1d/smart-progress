@@ -109,11 +109,11 @@ pub struct Categories {
     pub items: Vec<String>,
 }
 
-fn method(name: &str) -> Result<Method, ApiError> {
+pub(super) fn method(name: &str) -> Result<Method, ApiError> {
     Method::from_name(name).ok_or_else(|| ApiError::field("method", "Unknown tracking method."))
 }
 
-fn status(field: &'static str, name: &str) -> Result<Status, ApiError> {
+pub(super) fn status(field: &'static str, name: &str) -> Result<Status, ApiError> {
     Status::from_name(name).ok_or_else(|| ApiError::field(field, "Unknown status."))
 }
 
@@ -149,7 +149,7 @@ fn plan(input: ScheduleInput) -> Result<Plan, ApiError> {
     })
 }
 
-fn details(input: JourneyInput) -> Result<Details, ApiError> {
+pub(super) fn details(input: JourneyInput) -> Result<Details, ApiError> {
     let long = "That is too long.";
     if input.links.len() > 20 {
         return Err(ApiError::field("links", "Keep it to 20 links."));

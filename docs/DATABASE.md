@@ -113,6 +113,11 @@ Achievement **definitions** live in code (`crates/domain`); only unlocks are sto
 or storage key, because the file on disk is named by its id; `journeys` has no `completion_tier` or
 `position` yet.
 
+**Built in M5** (`0005_projects.sql`): `tasks` (with `added_on`, `completed_on` and no scheduled date or
+position: they list in the order added), `task_dependencies` (`task_id`, `needs_id`), `milestones`
+(`percent`), `idea_details` (`skills`). Ticked tasks are the activity of a task journey: nothing is
+written to `progress_events` for them.
+
 **Built in M4** (`0004_daily.sql`): `day_exceptions`, `users.freezes_per_month` and `journey_pauses.reason`.
 The derived tables above were **not** built. Day statuses and streaks are worked out from the log on each
 read, which is simpler and cannot drift; they can be added as a cache if reading ever gets slow.

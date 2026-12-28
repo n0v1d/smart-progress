@@ -112,6 +112,23 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::daily::day))
         .routes(routes!(routes::daily::set_days, routes::daily::clear_days))
         .routes(routes!(routes::daily::reschedule))
+        .routes(routes!(routes::projects::tasks, routes::projects::add_task))
+        .routes(routes!(
+            routes::projects::update_task,
+            routes::projects::delete_task
+        ))
+        .routes(routes!(routes::projects::complete_task))
+        .routes(routes!(
+            routes::projects::milestones,
+            routes::projects::add_milestone
+        ))
+        .routes(routes!(
+            routes::projects::update_milestone,
+            routes::projects::delete_milestone
+        ))
+        .routes(routes!(routes::ideas::list, routes::ideas::create))
+        .routes(routes!(routes::ideas::update))
+        .routes(routes!(routes::ideas::start))
 }
 
 /// The OpenAPI document as formatted JSON.

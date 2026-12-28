@@ -14,6 +14,7 @@ const MARKS: Record<string, string> = {
   excused: "vacation or sick day",
   frozen: "streak freeze used",
   missed: "missed",
+  milestone: "milestone reached",
   paused: "paused",
 };
 const FILL = ["bg-(--heat-0)", "bg-(--heat-1)", "bg-(--heat-2)", "bg-(--heat-3)", "bg-(--heat-4)"];
@@ -23,6 +24,7 @@ const MARK_STYLE: Record<string, string> = {
   excused: "border border-muted border-dashed",
   frozen: "border-2 border-primary",
   missed: "border border-danger",
+  milestone: "rounded-full ring-2 ring-text",
   paused: "opacity-50",
 };
 
@@ -207,12 +209,14 @@ export function Heatmap({ journeyId, weekStart }: { journeyId?: string; weekStar
           More
         </span>
         {/* Only one journey's days can be marked as missed. */}
-        {["rest", "excused", "frozen", ...(journeyId ? ["missed"] : [])].map((mark) => (
-          <span key={mark} className="flex items-center gap-1">
-            <span className={cn("size-2.5 rounded-xs", MARK_STYLE[mark])} />
-            {MARKS[mark]}
-          </span>
-        ))}
+        {["rest", "excused", "frozen", "milestone", ...(journeyId ? ["missed"] : [])].map(
+          (mark) => (
+            <span key={mark} className="flex items-center gap-1">
+              <span className={cn("size-2.5 rounded-xs", MARK_STYLE[mark])} />
+              {MARKS[mark]}
+            </span>
+          ),
+        )}
       </p>
 
       {selected && <DayDetail date={selected} journeyId={journeyId} />}

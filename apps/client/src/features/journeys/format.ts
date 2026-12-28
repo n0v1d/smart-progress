@@ -15,7 +15,7 @@ const PLURALS = /(video|page|time|item|lesson|problem|question|chapter|session|t
 
 export function formatAmount(value: string, metric: Unit): string {
   if (metric.method === "time") return formatMinutes(Number(value));
-  if (metric.method === "percentage") return `${value}%`;
+  if (metric.method === "percentage" || metric.method === "milestones") return `${value}%`;
   const unit = value === "1" ? metric.unit_label.replace(PLURALS, "$1") : metric.unit_label;
   return `${value} ${unit}`;
 }
@@ -28,8 +28,9 @@ export function formatDone(done: string, target: string, metric: Unit): string {
 
 /** "27 of 100 videos", or just the total when there is no target. */
 export function formatProgress(metric: Metric): string {
-  if (metric.method === "percentage") return `${metric.current}%`;
+  if (metric.method === "percentage" || metric.method === "milestones") return `${metric.current}%`;
   const target = metric.target_value;
+  if (metric.method === "tasks" && target === "0") return "No tasks yet";
   if (target === null || target === undefined) return formatAmount(metric.current, metric);
   if (metric.method === "time") {
     return `${formatAmount(metric.current, metric)} of ${formatAmount(target, metric)}`;

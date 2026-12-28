@@ -118,3 +118,14 @@ The required stack is unchanged.
 - Minimum Effort Mode only changes what the Today page shows. It lasts for that day, on that computer, and changes no rule.
 - The global heatmap lives on the Dashboard and each journey's on its own page, so there is no separate heatmap section.
 - Backups are two shell scripts around `pg_dump`, `pg_restore` and `docker compose cp`; no backup service.
+
+## 10. Changes made while building M5
+
+- Every journey can have tasks and milestones. They drive the percentage only when the journey is measured by them; a time-based project can use them as a plan.
+- A task journey's activity is read from the ticks themselves. No progress events are written, so unticking is the undo.
+- Subtasks go one level deep and serve as checklists.
+- A journey measured by milestones has no daily plan or streak: moving a stage from 50% to 60% is not a daily habit. Track time on the same project if you want one.
+- The idea form asks for one link; an idea can hold more, which the form keeps.
+- "Just an idea" left the new-journey form: ideas are added in the Ideas section.
+- The suggested next task never overwrites a next action you wrote yourself.
+

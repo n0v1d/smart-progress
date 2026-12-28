@@ -48,6 +48,26 @@ Worked example (weighted milestones): `0.10×100 + 0.35×75 + 0.40×50 + 0.15×0
 
 Multiple metrics: only the primary one drives percentage, daily targets and streak. Secondary metrics are tracked and charted.
 
+### Tasks
+
+- A **leaf** is a task with no subtasks. Subtasks go one level deep. A parent is done when all its subtasks are, and its own weight is ignored.
+- Weight is a whole number from 1 to 100 (default 1). Current is the weight of done leaves, total the weight of all leaves.
+- Ticking a leaf is activity on that day, worth its weight: a plan of "2 tasks a day" counts weights. Unticking removes it again.
+- A task marked "done before tracking" counts towards completion but is never activity.
+- The total grows as tasks are added. A past day is judged against the tasks that existed by then, so adding work never creates missed days in the past.
+- A task is **blocked** while anything it needs is unfinished. A subtask also waits for what its parent needs. A blocked task cannot be ticked, and needs that would deadlock are refused.
+- The **suggested next task** is the first leaf that is neither done nor blocked, ordered by priority, then due date (none last), then the list order.
+
+### Weighted milestones
+
+- Weight is a whole number from 1 to 1000; each milestone is 0–100% complete.
+- The percentage keeps two decimals, rounded down.
+- Milestones record where a project stands, not daily activity, so a journey measured by them has no daily plan or streak.
+
+### Nearly there
+
+An active journey from 80% up to, but not including, 100% is highlighted.
+
 ## 4. Daily targets
 
 - Every schedule version has `full_target` and `min_target`, with `0 < min_target ≤ full_target`.
