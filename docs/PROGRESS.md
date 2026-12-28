@@ -4,7 +4,7 @@
 | --- | --- |
 | M0 Architecture and planning | approved |
 | M1 Foundation | done: CI passes on macOS (both) and Windows |
-| M2 Accounts and onboarding | **built; awaiting your review** |
+| M2 Accounts and onboarding | done: merged, CI passes on macOS (both) and Windows |
 | M3 – M12 | not started |
 
 ## M2 report (2026-12-28)
@@ -42,7 +42,7 @@ Sign in from a second computer, sign it out from **Devices**: within 15 seconds 
 | Real app: connect and reach the create-administrator screen | passed |
 | Preferences, Account and Devices screens, light theme, stand-in data in a browser | looked right |
 | Real app: create account, restart, still signed in, revoke a device | **not done by hand** |
-| CI for M2, including its Windows code | **not run** |
+| CI for M2 (web, server, contract, Docker, macOS both, Windows) | all passed |
 
 **8. Limitations.** Rate limits reset when the server restarts, and ten wrong guesses block that
 account's sign-in for 15 minutes even for you. Working days and the active limit are saved but used
@@ -50,7 +50,7 @@ from M3. No keyboard shortcuts yet. An unsigned rebuild may make macOS ask for K
 
 **9. Concepts to learn.** [LEARNING.md](LEARNING.md).
 
-**10. Next.** Your review, then M3: journeys and progress.
+**10. Next.** M3: journeys and progress.
 
 ## M1 report (2026-12-28)
 
