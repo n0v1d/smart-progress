@@ -68,7 +68,8 @@ async function open() {
     }
     if (request.path === "/api/v1/progression") return reply(progression);
     if (request.path === "/api/v1/focus-sessions/current") return reply({ session: null });
-    return reply({ items: [] });
+    // Other pages, such as the one the app opens on, show an error and no more.
+    return reply({ status: 404, code: "not_found", title: "Not found" }, 404);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

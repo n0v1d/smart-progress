@@ -3,6 +3,7 @@ mod config_store;
 mod downloads;
 mod http;
 mod platform;
+mod reminders;
 mod server_url;
 mod session;
 mod timer;
@@ -26,6 +27,7 @@ pub fn run() {
             app.manage(session::Session::new(platform::credential_store()));
             app.manage(timer::TimerState::default());
             platform::tray::start(app)?;
+            reminders::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

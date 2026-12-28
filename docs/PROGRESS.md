@@ -10,7 +10,35 @@
 | M5 Project management | built and tested on the Mac; not yet deployed |
 | M6 Focus and journal | built and tested on the Mac; not yet deployed |
 | M7 Gamification | built and tested on the Mac; not yet deployed |
-| M8 – M12 | not started |
+| M8 Reminders and analytics | built and tested on the Mac; not yet deployed |
+| M9 – M12 | not started |
+
+## M8 report (2026-12-28)
+
+**1. Implemented.** System notifications and an in-app inbox with snooze; morning, evening, streak, deadline, encouragement, inactivity, weekly, monthly and per-journey reminders; quiet hours and a daily limit; reports for a day, week, month and year compared with the one before; time by journey, activity by weekday and hour; finish-date predictions and required pace.
+
+**2. Files.** Rules: `crates/domain/src/{forecast,reminders,reports}.rs`. Server: `migrations/0008_reminders.sql`, `services/{reminders,reports}.rs`, `routes/{reminders,reports}.rs`, `tests/reminders.rs`. Core: `src-tauri/src/reminders.rs`. UI: `features/{inbox,reports}/`.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 13. Rules: [CALCULATIONS.md](CALCULATIONS.md), section 7.
+
+**4. How it works.** Once a minute the desktop core asks the server what is due. The server works it out, records each reminder under a unique key, and gives it to the one device that asked.
+
+**5. Run locally.** [README](../README.md), unchanged.
+
+**6. Manual tests to try.** Give a journey a reminder two minutes from now and minimise the window. Snooze it in the Inbox. Set quiet hours around now and check nothing arrives. Open Analytics and step back a week.
+
+**7. Automated results.** 158 Rust tests and 40 UI tests pass on the Mac; 2 Keychain tests are skipped unless asked for. Clippy, rustfmt, Biome and TypeScript are clean. The new screens were looked at in a browser against a real server.
+
+**8. Limitations.**
+
+- Notifications arrive only while the app is running; closing the window quits it (keeping it in the tray is M10).
+- That a system notification actually appears has not been seen on the Mac or on Windows.
+- Per-journey time trends and comparisons are limited to the reports shown.
+- Self-assessment and learning-retention tracking from the brief are not built.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M8".
+
+**10. Next.** M9: the offline cache, outbox, conflicts and live sync.
 
 ## M7 report (2026-12-28)
 

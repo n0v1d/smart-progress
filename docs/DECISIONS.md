@@ -146,3 +146,11 @@ The required stack is unchanged.
 - Achievements are not tied to one journey.
 - Rewards are bought with points. Buying does not lower your level.
 - The "comeback" achievement was left out: there is no clear rule for it that cannot be gamed by stopping on purpose.
+
+## 13. Decisions made while building M8
+
+- No background job on the server. Reminders are raised when the desktop app or a screen asks. Without an open app nothing could show them anyway, and weekly summaries are still produced on the day they are first asked for.
+- The desktop core, not the web page, asks once a minute, because a minimised page may be put to sleep.
+- A reminder is given to whichever device asks first.
+- Reminders are on by default with morning, streak and evening times, quiet from 22:00 to 07:00, at most five a day.
+- Charts use Recharts, from the agreed stack. Each has a table of the same figures.

@@ -165,3 +165,10 @@ It contains no password or token. It is **not** encrypted: anyone who can read y
 - `user_achievements`: one row per user and code, with `revoked_at` when it stopped being true.
 - `rewards`: a title, a price and `claimed_at`.
 - `users.gamification`, `users.celebrated_at`, `journeys.size`.
+
+## Built in M8 (`0008_reminders.sql`)
+
+- `reminder_settings`: one row per user, absent until changed (the defaults apply).
+- `journey_reminders`: a time and weekdays per journey.
+- `notifications`: unique `(user_id, dedupe_key)` raises each reminder once; `delivered_device_id` gives it to one device.
+- Reports and forecasts store nothing.

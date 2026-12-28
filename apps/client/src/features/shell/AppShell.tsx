@@ -3,7 +3,9 @@ import { cn } from "@momentum/ui";
 import {
   Award,
   BookOpen,
+  ChartColumn,
   History,
+  Inbox,
   LayoutDashboard,
   Lightbulb,
   MonitorSmartphone,
@@ -23,11 +25,15 @@ import { TodayPage } from "../daily/TodayPage";
 import { FocusPage } from "../focus/FocusPage";
 import { TimerSync } from "../focus/TimerSync";
 import { IdeasPage, StartIdeaPage } from "../ideas/IdeasPage";
+import { InboxPage } from "../inbox/InboxPage";
+import { useInbox } from "../inbox/queries";
+import { ReminderSettings } from "../inbox/ReminderSettings";
 import { JournalPage } from "../journal/JournalPage";
 import { EditJourneyPage, JourneyPage, NewJourneyPage } from "../journeys/JourneyPage";
 import { JourneysPage } from "../journeys/JourneysPage";
 import { AchievementsPage } from "../progress/AchievementsPage";
 import { Celebration } from "../progress/Celebration";
+import { ReportsPage } from "../reports/ReportsPage";
 import { AccountPage } from "../settings/AccountPage";
 import { DevicesPage } from "../settings/DevicesPage";
 import { PreferencesEditor } from "../settings/PreferencesEditor";
@@ -47,10 +53,12 @@ interface Props {
 const SECTIONS = [
   { path: "/today", label: "Today", icon: Sun },
   { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { path: "/inbox", label: "Inbox", icon: Inbox },
   { path: "/journeys", label: "Journeys", icon: Target },
   { path: "/focus", label: "Focus", icon: Timer },
   { path: "/journal", label: "Journal", icon: BookOpen },
   { path: "/timeline", label: "Timeline", icon: History },
+  { path: "/analytics", label: "Analytics", icon: ChartColumn },
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
   { path: "/achievements", label: "Achievements", icon: Award },
   { path: "/preferences", label: "Preferences", icon: SlidersHorizontal },
@@ -82,6 +90,7 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
               >
                 <Icon className="size-4" />
                 {label}
+                {path === "/inbox" && <Unread />}
               </NavLink>
             ),
           )}
@@ -113,6 +122,8 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
               <Route path="/journal" element={<JournalPage />} />
               <Route path="/timeline" element={<TimelinePage />} />
               <Route path="/ideas" element={<IdeasPage />} />
+              <Route path="/inbox" element={<InboxPage />} />
+              <Route path="/analytics" element={<ReportsPage />} />
               <Route path="/achievements" element={<AchievementsPage />} />
               <Route path="/ideas/:id/start" element={<StartIdeaPage user={user} />} />
               <Route path="/journeys/new" element={<NewJourneyPage user={user} />} />
@@ -123,6 +134,7 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
                 element={
                   <Page title="Preferences">
                     <PreferencesEditor user={user} submitLabel="Save" onSaved={onUser} />
+                    <ReminderSettings />
                   </Page>
                 }
               />
@@ -155,6 +167,16 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
         </main>
       </div>
     </MemoryRouter>
+  );
+}
+
+function Unread() {
+  const unread = useInbox().data?.unread ?? 0;
+  if (unread === 0) return null;
+  return (
+    <span className="ml-auto rounded-full bg-primary px-1.5 text-on-primary text-xs tabular-nums">
+      {unread}
+    </span>
   );
 }
 

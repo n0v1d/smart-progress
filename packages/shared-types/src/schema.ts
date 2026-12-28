@@ -507,6 +507,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/journeys/{id}/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["journey_forecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journeys/{id}/history": {
         parameters: {
             query?: never;
@@ -551,6 +567,22 @@ export interface paths {
         put?: never;
         post: operations["add_milestone"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journeys/{id}/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_journey_reminder"];
+        post?: never;
+        delete: operations["remove_journey_reminder"];
         options?: never;
         head?: never;
         patch?: never;
@@ -686,6 +718,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deliver_notifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["read_all_notifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/shown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["notifications_shown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["read_notification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["snooze_notification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/progress-events": {
         parameters: {
             query?: never;
@@ -745,6 +873,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["celebrate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["show_reminders"];
+        put: operations["save_reminders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["show_report"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -949,6 +1109,17 @@ export interface components {
             setup_code: string;
             timezone?: string | null;
         };
+        /** @description A day of a week or month, or a month of a year. */
+        Bucket: {
+            /** Format: date */
+            from: string;
+            /** Format: int32 */
+            met: number;
+            /** Format: int64 */
+            minutes: number;
+            /** Format: int32 */
+            planned: number;
+        };
         Categories: {
             items: string[];
         };
@@ -1071,6 +1242,10 @@ export interface components {
             name: string;
             /** Format: int32 */
             percent?: number | null;
+        };
+        /** @description What this device should show now. */
+        Delivery: {
+            items: components["schemas"]["Notification"][];
         };
         Device: components["schemas"]["DeviceRow"] & {
             /** @description The device making this request. */
@@ -1247,6 +1422,15 @@ export interface components {
             active_limit: number;
             items: components["schemas"]["Idea"][];
         };
+        Inbox: {
+            /** @description Newest first, at most 50. */
+            items: components["schemas"]["Notification"][];
+            /**
+             * Format: int64
+             * @description Not read, and not put off until later.
+             */
+            unread: number;
+        };
         JournalEntry: {
             /** @description Markdown. */
             body: string;
@@ -1327,6 +1511,26 @@ export interface components {
             today: components["schemas"]["Today"];
             week?: components["schemas"]["Week"] | null;
         };
+        JourneyForecast: {
+            behind: boolean;
+            /** Format: date */
+            deadline?: string | null;
+            /** Format: uuid */
+            journey_id: string;
+            method: string;
+            name: string;
+            /** @description Per planned day, or per week when `weekly`. */
+            pace: string;
+            /**
+             * Format: date
+             * @description Empty when there is not enough to go on.
+             */
+            predicted?: string | null;
+            remaining: string;
+            required?: string | null;
+            unit_label: string;
+            weekly: boolean;
+        };
         /** @description Everything about a journey that can be edited. An update replaces all of it. */
         JourneyInput: {
             accent: string;
@@ -1358,6 +1562,25 @@ export interface components {
         JourneyLink: {
             title: string;
             url: string;
+        };
+        JourneyReminder: {
+            at: string;
+            /** Format: uuid */
+            journey_id: string;
+            /**
+             * Format: int32
+             * @description One bit per day, Monday first.
+             */
+            weekdays: number;
+        };
+        JourneyReminderInput: {
+            /** @description `HH:MM`. */
+            at: string;
+            /**
+             * Format: int32
+             * @description One bit per day, Monday first.
+             */
+            weekdays: number;
         };
         Journeys: {
             items: components["schemas"]["Journey"][];
@@ -1554,6 +1777,22 @@ export interface components {
             name: string;
             step: string;
         };
+        Notification: {
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            /** Format: date-time */
+            read_at?: string | null;
+            /** Format: date-time */
+            snoozed_until?: string | null;
+            title: string;
+        };
+        Prediction: {
+            forecast?: components["schemas"]["JourneyForecast"] | null;
+        };
         /** @description Error body in the `application/problem+json` format (RFC 9457). */
         Problem: {
             /** @description Stable machine-readable code, for example `database_unavailable`. */
@@ -1626,8 +1865,66 @@ export interface components {
             password: string;
             timezone?: string | null;
         };
+        /** @description Times are `HH:MM` in the user's timezone. An empty time turns that one off. */
+        ReminderSettings: {
+            /**
+             * Format: int32
+             * @description The most raised in one day.
+             */
+            daily_limit: number;
+            deadlines: boolean;
+            enabled: boolean;
+            encouragement: boolean;
+            evening?: string | null;
+            /**
+             * Format: int32
+             * @description 0 is off.
+             */
+            inactivity_days: number;
+            monthly_review: boolean;
+            morning?: string | null;
+            quiet_from?: string | null;
+            quiet_to?: string | null;
+            streak?: string | null;
+            weekly_review: boolean;
+        };
+        Reminders: {
+            journeys: components["schemas"]["JourneyReminder"][];
+            settings: components["schemas"]["ReminderSettings"];
+        };
         RenameDevice: {
             name: string;
+        };
+        Report: {
+            /** Format: int32 */
+            begun: number;
+            /** Format: int32 */
+            best_streak: number;
+            buckets: components["schemas"]["Bucket"][];
+            /** @description Time by journey, most first. */
+            by_journey: components["schemas"]["Share"][];
+            /**
+             * Format: int32
+             * @description Journeys finished and journeys ever begun.
+             */
+            finished: number;
+            forecasts: components["schemas"]["JourneyForecast"][];
+            /** Format: date */
+            from: string;
+            /** @description Things recorded in each hour of the day. */
+            hours: number[];
+            /** @description `day`, `week`, `month` or `year`. */
+            period: string;
+            previous: components["schemas"]["Totals"];
+            /** Format: date */
+            previous_from: string;
+            /** Format: date */
+            previous_to: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["Totals"];
+            /** @description Things recorded on each weekday, Monday first. */
+            weekdays: number[];
         };
         Reschedule: {
             /** Format: date */
@@ -1671,6 +1968,24 @@ export interface components {
             /** Format: int32 */
             weekdays?: number | null;
             weekly_target?: string | null;
+        };
+        Share: {
+            accent?: string | null;
+            /** Format: uuid */
+            journey_id?: string | null;
+            /** Format: int64 */
+            minutes: number;
+            name: string;
+        };
+        Shown: {
+            ids: string[];
+        };
+        Snooze: {
+            /**
+             * Format: int32
+             * @description 1 to 10,080 (a week).
+             */
+            minutes: number;
         };
         StartFocus: {
             /** Format: uuid */
@@ -1849,6 +2164,39 @@ export interface components {
             start_here?: string | null;
             /** @description Days off from today onwards. */
             upcoming: components["schemas"]["DayOff"][];
+        };
+        Totals: {
+            /**
+             * Format: int32
+             * @description Days with any work.
+             */
+            active_days: number;
+            /**
+             * Format: int32
+             * @description Share of planned journey-days met, in percent.
+             */
+            consistency?: number | null;
+            /** Format: int32 */
+            entries: number;
+            /** Format: int64 */
+            focus_minutes: number;
+            /** Format: int32 */
+            focus_sessions: number;
+            /** Format: int32 */
+            journeys_completed: number;
+            /** Format: int32 */
+            met: number;
+            /**
+             * Format: int64
+             * @description Time logged on journeys that measure it, plus other focus time.
+             */
+            minutes: number;
+            /** Format: int32 */
+            planned: number;
+            /** Format: int32 */
+            tasks_done: number;
+            /** Format: int64 */
+            xp: number;
         };
         Transition: {
             /** Format: int64 */
@@ -3226,6 +3574,35 @@ export interface operations {
             };
         };
     };
+    journey_forecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prediction"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     history: {
         parameters: {
             query?: {
@@ -3355,6 +3732,58 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
+            };
+        };
+    };
+    set_journey_reminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JourneyReminderInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyReminder"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_journey_reminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3725,6 +4154,142 @@ export interface operations {
             };
         };
     };
+    list_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Inbox"];
+                };
+            };
+        };
+    };
+    deliver_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Delivery"];
+                };
+            };
+        };
+    };
+    read_all_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notifications_shown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Shown"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    read_notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    snooze_notification: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Snooze"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     log: {
         parameters: {
             query?: never;
@@ -3830,6 +4395,88 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    show_reminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reminders"];
+                };
+            };
+        };
+    };
+    save_reminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReminderSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSettings"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    show_report: {
+        parameters: {
+            query: {
+                /** @description `day`, `week`, `month` or `year`. */
+                period: string;
+                /** @description Any day in the period. Today if left out. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };

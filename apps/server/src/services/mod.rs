@@ -8,5 +8,7 @@ pub mod judge;
 pub mod progress;
 pub mod progression;
 pub mod projects;
+pub mod reminders;
+pub mod reports;
 pub mod timeline;
 pub mod write;

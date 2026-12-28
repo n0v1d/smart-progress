@@ -9,8 +9,10 @@ import { ConfirmButton, ErrorNote } from "../../components";
 import { api, dataFrom, ensureOk } from "../../lib/api";
 import { idempotent, useOperationKey } from "../../lib/operation";
 import { Heatmap } from "../daily/Heatmap";
+import { JourneyReminder } from "../inbox/JourneyReminder";
 import { Milestones } from "../projects/Milestones";
 import { Tasks } from "../projects/Tasks";
+import { Forecast } from "../reports/Forecast";
 import { CoverImage } from "./CoverImage";
 import { accentStyle, actionLabel, ICONS, STATUS_LABELS } from "./catalog";
 import { formatAmount, formatDay, formatDone, formatProgress, plural } from "./format";
@@ -224,7 +226,9 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
         </Section>
       )}
 
+      <Forecast journeyId={journey.id} />
       <LeftOff journey={journey} />
+      {journey.status === "active" && <JourneyReminder journeyId={journey.id} />}
 
       {metric.method === "milestones" && (
         <Section title="Milestones">

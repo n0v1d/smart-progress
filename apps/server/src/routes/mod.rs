@@ -12,4 +12,6 @@ pub mod meta;
 pub mod progress;
 pub mod progression;
 pub mod projects;
+pub mod reminders;
+pub mod reports;
 mod validate;

@@ -14,14 +14,13 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::timer::{Announcement, TimerState};
 
-pub fn announce<R: Runtime>(app: &AppHandle<R>, announcement: &Announcement) {
+pub fn notify<R: Runtime>(app: &AppHandle<R>, title: &str, body: &str) {
     // Best effort: notifications may be switched off for the app.
-    let _ = app
-        .notification()
-        .builder()
-        .title(announcement.title)
-        .body(&announcement.body)
-        .show();
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+pub fn announce<R: Runtime>(app: &AppHandle<R>, announcement: &Announcement) {
+    notify(app, announcement.title, &announcement.body);
 }
 
 fn show_window<R: Runtime>(app: &AppHandle<R>) {

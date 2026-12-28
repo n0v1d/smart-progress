@@ -150,6 +150,19 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::progression::add_reward))
         .routes(routes!(routes::progression::claim_reward))
         .routes(routes!(routes::progression::delete_reward))
+        .routes(routes!(routes::reminders::show, routes::reminders::save))
+        .routes(routes!(
+            routes::reminders::set_journey,
+            routes::reminders::remove_journey
+        ))
+        .routes(routes!(routes::reminders::inbox))
+        .routes(routes!(routes::reminders::deliver))
+        .routes(routes!(routes::reminders::shown))
+        .routes(routes!(routes::reminders::read))
+        .routes(routes!(routes::reminders::read_all))
+        .routes(routes!(routes::reminders::snooze))
+        .routes(routes!(routes::reports::show))
+        .routes(routes!(routes::reports::forecast))
 }
 
 /// The OpenAPI document as formatted JSON.

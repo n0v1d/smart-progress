@@ -3,7 +3,7 @@
 A self-hosted desktop app for finishing what you start: courses, books, projects and habits.
 Tauri v2 and React on the desktop, Rust (Axum) and PostgreSQL on your own server.
 
-**Status: M6 (focus and journal).** Add journeys, log progress, and see what to do today: streaks,
+**Status: M8 (reminders and analytics).** Points and achievements, reminders and reports are in. Add journeys, log progress, and see what to do today: streaks,
 rest days, an activity heatmap, a dashboard, tasks, milestones and an Idea Vault. Time your work with a
 focus timer, keep a journal with attachments, and search a timeline of it all. See
 [the roadmap](docs/ROADMAP.md) and [progress report](docs/PROGRESS.md).

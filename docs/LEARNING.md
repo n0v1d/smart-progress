@@ -165,6 +165,16 @@ the old one only if that worked, so a broken backup cannot destroy good data.
 
 A `total_xp` column has to be right after every edit and undo, in every code path. A ledger is a list of additions and corrections. To update it, work out what each thing *should* be worth, compare with the sum recorded for it, and append the difference. Running that twice adds nothing, which is called being **idempotent**.
 
+## Learned while building M8
+
+### Unique keys as a memory
+
+Each reminder has a key such as `streak:2026-12-28`. The table allows a key only once, so `INSERT … ON CONFLICT DO NOTHING` means "raise it unless it was raised already", with no separate check that two devices could both pass.
+
+### Claiming work
+
+`UPDATE … WHERE delivered_device_id IS NULL RETURNING …` both chooses rows and marks them taken in one statement. PostgreSQL locks each row while it changes, so a second device sees it as taken.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

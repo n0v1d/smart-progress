@@ -154,6 +154,30 @@ Longest streaks are recomputed from history. The current week counts towards wee
 - With fewer than 3 active days, or zero pace, show "Not enough data yet" instead of a date.
 - **Consistency rate** = days meeting minimum ÷ scheduled days (last 30, excluding neutral days).
 - **Neglected** = active, and no credit for at least 5 days that included 2 or more scheduled days.
+- A journey with a target but no daily plan is forecast as if every day were scheduled. The window is shorter for a journey younger than 28 days.
+- There is no forecast for a finished journey, one without a target, or one measured by milestones.
+
+### Reports
+
+A report covers a day, a week (from the user's week start), a month or a year, and is compared with the one before. **Time spent** = minutes logged on time journeys + minutes of focus sessions that added no entry, so nothing is counted twice.
+
+### Reminders
+
+A reminder is raised when a screen or the desktop app asks, and only for what is true at that moment. Times are in the user's timezone.
+
+| Kind | When | At most |
+|---|---|---|
+| Morning plan | from the chosen time, if something is planned | once a day |
+| A journey's own | from its time on its days, if today's target is not met | once a day |
+| Streak protection | from the chosen time, streak of 2 or more and nothing done today | once a day |
+| Evening summary | from the chosen time, if something was planned | once a day |
+| Deadline | 7, 3, 1 and 0 days before | once each |
+| Nearly there | a journey at 80% or more | once a journey |
+| Left alone | no work for the chosen number of days | once a week a journey |
+| Weekly review | first day of the week | once a week |
+| Monthly review | first day of the month | once a month |
+
+A timed reminder is raised only within 3 hours of its time, so opening the app at night does not produce the morning's. None is raised or shown during quiet hours, on a day off (deadlines and reviews excepted), or beyond the daily limit.
 
 ## 8. Heatmap intensity
 
