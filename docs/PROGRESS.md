@@ -30,7 +30,7 @@
 
 **6. Manual tests.** Account → Export everything. A journey → Manage → History as CSV. The checklist at the end of [RELEASE.md](RELEASE.md), on the Mac and on Windows.
 
-**7. Automated results.** 192 Rust tests and 48 UI tests pass on the Mac; Clippy, Biome and type checks are clean. `test-restore.sh` passed with Colima: backup, check, a damaged backup refused, data destroyed and restored.
+**7. Automated results.** 193 Rust tests and 48 UI tests pass on the Mac; Clippy, Biome and type checks are clean. `test-restore.sh` passed with Colima: backup, check, a damaged backup refused, data destroyed and restored.
 
 **8. Limitations.** Nothing is deployed to the homelab. The release step has never run. Nobody has tried the app on a real Windows computer. Installers are unsigned and updates manual. No end-to-end test drives the desktop app's screens against a server.
 

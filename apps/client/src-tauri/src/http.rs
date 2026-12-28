@@ -389,6 +389,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_file_keeps_its_bytes_and_has_a_size_limit() {
+        // Not valid text, as a zip is not.
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut buffer = [0u8; 2048];
+                let _ = stream.read(&mut buffer).await;
+                let mut answer =
+                    b"HTTP/1.1 200 OK\r\ncontent-length: 4\r\nconnection: close\r\n\r\n".to_vec();
+                answer.extend([0x50, 0x4b, 0xff, 0x00]);
+                stream.write_all(&answer).await.unwrap();
+            }
+        });
+        let url = Url::parse(&format!("http://{address}")).unwrap();
+        let api = Api::new().unwrap();
+        let request = ApiRequest {
+            method: "GET".into(),
+            path: "/api/v1/export".into(),
+            ..ApiRequest::default()
+        };
+        let file = api
+            .send_raw(&url, request.clone(), None, Limits::EXPORT)
+            .await
+            .unwrap();
+        assert_eq!(file.body, [0x50, 0x4b, 0xff, 0x00]);
+        let small = Limits {
+            bytes: 3,
+            ..Limits::EXPORT
+        };
+        assert!(matches!(
+            api.send_raw(&url, request, None, small).await,
+            Err(HttpError::TooLarge)
+        ));
+    }
+
+    #[tokio::test]
     async fn accepts_a_compatible_server() {
         let meta = meta_from(reply("200 OK", "application/json", &meta_body(1, "0.1.0"))).await;
         assert_eq!(meta.unwrap().instance_id, "id-1");
