@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @momentum/client build
+
+  server:
+    name: Server tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: momentum
+          POSTGRES_PASSWORD: momentum-ci-only
+          POSTGRES_DB: momentum
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U momentum"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgres://momentum:momentum-ci-only@127.0.0.1:5432/momentum
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p momentum-domain -p momentum-server --all-targets -- -D warnings
+      - run: cargo test --locked -p momentum-domain -p momentum-server
+
+  contract:
+    name: API types are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm generate:api
+      - run: git diff --exit-code -- packages/shared-types
+
+  docker:
+    name: Docker image and Compose
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: momentum-ci-only
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up -d --build --wait
+      - run: curl --fail --silent --show-error http://127.0.0.1:8080/health/ready
+      - if: failure()
+        run: docker compose logs
+
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS Apple Silicon
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bundle: dmg
+          - name: macOS Intel
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bundle: dmg
+          - name: Windows
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: rustup toolchain install
+      - run: rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - run: pnpm install --frozen-lockfile
+      # The Rust build embeds the built web files.
+      - run: pnpm --filter @momentum/client build
+      - run: cargo clippy --locked -p momentum-client --all-targets --target ${{ matrix.target }} -- -D warnings
+      # Intel tests are skipped: the runner is Apple Silicon.
+      - if: matrix.name != 'macOS Intel'
+        run: cargo test --locked -p momentum-client --target ${{ matrix.target }}
+      - run: pnpm --filter @momentum/client tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundle }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: momentum-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/bundle/${{ matrix.bundle }}/
+          if-no-files-found: error
