@@ -116,7 +116,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The Rust build embeds the built web files.
       - run: pnpm --filter @momentum/client build
-      - run: cargo clippy --locked -p momentum-client --all-targets --target ${{ matrix.target }} -- -D warnings
+      # Errors are repeated as annotations, which can be read without signing in.
+      - name: Lint the desktop app
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo clippy --locked -p momentum-client --all-targets --target ${{ matrix.target }} --message-format=short -- -D warnings 2>&1 | tee clippy.log || {
+            grep -E "(^|: )(error|warning)" clippy.log | head -9 | sed 's/^/::error::/'
+            exit 1
+          }
       # Intel tests are skipped: the runner is Apple Silicon.
       - if: matrix.name != 'macOS Intel'
         run: cargo test --locked -p momentum-client --target ${{ matrix.target }}
