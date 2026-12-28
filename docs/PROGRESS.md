@@ -13,7 +13,7 @@
 | M8 Reminders and analytics | built and tested on the Mac; not yet deployed |
 | M9 Offline and sync | built and tested on the Mac; not yet deployed |
 | M10 Native desktop and redesign | built on the Mac; not yet deployed |
-| M11 Production readiness | built and tested on the Mac; release step and real Windows laptop not yet tried |
+| M11 Production readiness | built and tested on the Mac; release drafted for v0.1.0; real Windows laptop not yet tried |
 | M12 Future expansion | not started |
 
 ## M11: production readiness (2026-12-28)
@@ -32,7 +32,7 @@
 
 **7. Automated results.** 193 Rust tests and 48 UI tests pass on the Mac; Clippy, Biome and type checks are clean. `test-restore.sh` passed with Colima: backup, check, a damaged backup refused, data destroyed and restored.
 
-**8. Limitations.** Nothing is deployed to the homelab. The release step has never run. Nobody has tried the app on a real Windows computer. Installers are unsigned and updates manual. No end-to-end test drives the desktop app's screens against a server.
+**8. Limitations.** Nothing is deployed to the homelab. The v0.1.0 release was drafted by CI, but its installers have not been downloaded or installed. Nobody has tried the app on a real Windows computer. Installers are unsigned and updates manual. No end-to-end test drives the desktop app's screens against a server.
 
 **9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M11".
 

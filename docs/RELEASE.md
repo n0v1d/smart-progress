@@ -16,8 +16,6 @@ git push origin v0.1.0
 
 GitHub runs every check, builds the three installers and makes a **draft** release with them and
 `SHA256SUMS`. Nobody else can see a draft. Read it on GitHub and press **Publish** when you are happy.
-The release step has not run yet: it first runs with your first tag.
-
 ## Install
 
 | Computer | File |
