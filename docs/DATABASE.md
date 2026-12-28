@@ -113,6 +113,10 @@ Achievement **definitions** live in code (`crates/domain`); only unlocks are sto
 or storage key, because the file on disk is named by its id; `journeys` has no `completion_tier` or
 `position` yet.
 
+**Built in M6** (`0006_focus_journal.sql`): `focus_sessions` (`paused_at`, `paused_s`, `event_id`; the
+state is read from the timestamps), `journal_entries` (no `search` column) and `attachments` (its own
+table, not `files`, so any kind of file can be attached to an entry).
+
 **Built in M5** (`0005_projects.sql`): `tasks` (with `added_on`, `completed_on` and no scheduled date or
 position: they list in the order added), `task_dependencies` (`task_id`, `needs_id`), `milestones`
 (`percent`), `idea_details` (`skills`). Ticked tasks are the activity of a task journey: nothing is

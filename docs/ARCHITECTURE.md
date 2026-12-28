@@ -92,7 +92,7 @@ The background worker is a set of Tokio tasks inside the API process. Jobs take 
 | `credentials` | refresh token in Keychain / Credential Manager     | M2          |
 | `cache`       | SQLite read cache, one file per server and account | M9          |
 | `sync`        | outbox, push, pull, WebSocket listener             | M9          |
-| `timer`       | focus timer state that survives restarts           | M6          |
+| `timer`       | counts on for the tray and the end notification    | M6          |
 | `platform/`   | tray, menu, notifications, autostart, deep links   | M6, M8, M10 |
 
 `platform/` is the only place with `#[cfg(target_os = …)]`.
@@ -242,7 +242,7 @@ Status shown in the UI: Connected · Offline · Syncing · All changes saved · 
 
 - Tauri capabilities list each permitted command and plugin permission; no shell or general filesystem access.
 - CSP: `default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:`; no remote scripts.
-- Images and attachments are fetched by the core and handed to the UI as local data. Uploads are limited (25 MB default), type-checked by content, stored under random names and downloaded as attachments.
+- Images and attachments are fetched by the core and handed to the UI as local data. Uploads are limited (700 KB for covers, 5 MB for attachments), type-checked by content, stored under random names and downloaded as attachments.
 - Journal Markdown is rendered with raw HTML disabled. External links open in the system browser after scheme checking.
 - Logs use `tracing` with request IDs; passwords, tokens and journal text are never logged.
 - PostgreSQL has no published port.

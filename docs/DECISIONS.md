@@ -129,3 +129,14 @@ The required stack is unchanged.
 - "Just an idea" left the new-journey form: ideas are added in the Ideas section.
 - The suggested next task never overwrites a next action you wrote yourself.
 
+## 11. Changes made while building M6
+
+- **The server holds the only running timer.** It is stored as a start time and pauses, so it survives quitting, restarting and another device. Starting one needs the server until offline work arrives (M9).
+- The desktop core only counts on from what the screen last heard, to keep the tray and the end notification going while the window is minimised.
+- A countdown that ends while the app is closed is finished when the app next opens, at the length it was set for.
+- Pomodoro breaks are not recorded. Their lengths, and a break in progress, are kept on the computer.
+- Focus minutes move a journey only if it is measured in time. Time typed into a journal entry is a note, so nothing is counted twice.
+- Attachments are limited to 5 MB and saved to the Downloads folder. That needs no file-system access for the web interface and no file dialog.
+- Search matches every word anywhere, including part of a word. PostgreSQL full-text search would not match parts, and one person's data is small.
+- The tray shows the timer and offers Open and Quit. Closing the window still quits; keeping the app in the tray is M10.
+

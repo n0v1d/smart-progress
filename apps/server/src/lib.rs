@@ -19,7 +19,10 @@ use tower_http::{
     trace::TraceLayer,
 };
 use utoipa::OpenApi;
-use utoipa_axum::{router::OpenApiRouter, routes};
+use utoipa_axum::{
+    router::{OpenApiRouter, UtoipaMethodRouterExt},
+    routes,
+};
 
 use crate::{config::AuthConfig, error::ApiError, rate_limit::RateLimiter};
 
@@ -129,6 +132,19 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::ideas::list, routes::ideas::create))
         .routes(routes!(routes::ideas::update))
         .routes(routes!(routes::ideas::start))
+        .routes(routes!(routes::focus::current))
+        .routes(routes!(routes::focus::list, routes::focus::start))
+        .routes(routes!(routes::focus::correct, routes::focus::delete))
+        .routes(routes!(routes::focus::pause))
+        .routes(routes!(routes::focus::resume))
+        .routes(routes!(routes::focus::stop))
+        .routes(routes!(routes::journal::list, routes::journal::create))
+        .routes(routes!(routes::journal::update, routes::journal::delete))
+        // Room for one attachment as base64; everything else stays small.
+        .routes(routes!(routes::journal::add_file).layer(DefaultBodyLimit::max(8 * 1024 * 1024)))
+        .routes(routes!(routes::journal::remove_file))
+        .routes(routes!(routes::journal::file))
+        .routes(routes!(routes::journal::timeline))
 }
 
 /// The OpenAPI document as formatted JSON.

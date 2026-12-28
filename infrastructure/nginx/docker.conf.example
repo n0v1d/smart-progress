@@ -20,7 +20,7 @@ server {
     server_name momentum.example.com;
 
     # Cover images are the largest requests: under 1 MB.
-    client_max_body_size 2m;
+    client_max_body_size 8m;
 
     # Docker's own DNS. Looking the name up per request means Nginx starts even
     # when the server is down, and finds it again after it is recreated.

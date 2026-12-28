@@ -1,6 +1,8 @@
 import type { User } from "@momentum/shared-types";
 import { cn } from "@momentum/ui";
 import {
+  BookOpen,
+  History,
   LayoutDashboard,
   Lightbulb,
   MonitorSmartphone,
@@ -8,6 +10,7 @@ import {
   SlidersHorizontal,
   Sun,
   Target,
+  Timer,
   UserRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -16,12 +19,16 @@ import type { ServerConfig } from "../../lib/native";
 import { ServerStatus } from "../connection/ServerStatus";
 import { DashboardPage } from "../daily/DashboardPage";
 import { TodayPage } from "../daily/TodayPage";
+import { FocusPage } from "../focus/FocusPage";
+import { TimerSync } from "../focus/TimerSync";
 import { IdeasPage, StartIdeaPage } from "../ideas/IdeasPage";
+import { JournalPage } from "../journal/JournalPage";
 import { EditJourneyPage, JourneyPage, NewJourneyPage } from "../journeys/JourneyPage";
 import { JourneysPage } from "../journeys/JourneysPage";
 import { AccountPage } from "../settings/AccountPage";
 import { DevicesPage } from "../settings/DevicesPage";
 import { PreferencesEditor } from "../settings/PreferencesEditor";
+import { TimelinePage } from "../timeline/TimelinePage";
 
 interface Props {
   user: User;
@@ -38,6 +45,9 @@ const SECTIONS = [
   { path: "/today", label: "Today", icon: Sun },
   { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { path: "/journeys", label: "Journeys", icon: Target },
+  { path: "/focus", label: "Focus", icon: Timer },
+  { path: "/journal", label: "Journal", icon: BookOpen },
+  { path: "/timeline", label: "Timeline", icon: History },
   { path: "/ideas", label: "Ideas", icon: Lightbulb },
   { path: "/preferences", label: "Preferences", icon: SlidersHorizontal },
   { path: "/account", label: "Account", icon: UserRound },
@@ -69,6 +79,7 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
               {label}
             </NavLink>
           ))}
+          <TimerSync />
           {offline && (
             <p role="status" className="mt-auto flex items-center gap-2 px-2 text-muted text-xs">
               <span className="size-2 rounded-full bg-danger" />
@@ -84,6 +95,9 @@ export function AppShell({ user, config, offline, onUser, onSignedOut, onDisconn
               <Route path="/today" element={<TodayPage />} />
               <Route path="/dashboard" element={<DashboardPage user={user} />} />
               <Route path="/journeys" element={<JourneysPage />} />
+              <Route path="/focus" element={<FocusPage />} />
+              <Route path="/journal" element={<JournalPage />} />
+              <Route path="/timeline" element={<TimelinePage />} />
               <Route path="/ideas" element={<IdeasPage />} />
               <Route path="/ideas/:id/start" element={<StartIdeaPage user={user} />} />
               <Route path="/journeys/new" element={<NewJourneyPage user={user} />} />

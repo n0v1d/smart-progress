@@ -95,11 +95,11 @@ errors. Repeating a key returns the first answer; reusing it for a different req
 | `PUT` · `DELETE /tasks/{id}` · `POST /tasks/{id}/completion`                             | 5   |
 | `GET` · `POST /journeys/{id}/milestones` · `PUT` · `DELETE /milestones/{id}`             | 5   |
 | `GET` · `POST /ideas` · `PUT /ideas/{id}` · `POST /ideas/{id}/start`                     | 5   |
-| `POST /focus-sessions` · `GET /focus-sessions` · `GET /focus-sessions/current`           | 6   |
-| `POST /focus-sessions/{id}/pause` · `/resume` · `/stop` · `PATCH /focus-sessions/{id}`   | 6   |
-| `GET /journal` · `POST /journal` · `PATCH /journal/{id}` · `DELETE /journal/{id}`        | 6   |
-| Attachments other than images, on `/files`                                               | 6   |
-| `GET /timeline?q&journey_id&type&from&to` · `GET /search?q`                              | 6   |
+| `GET` · `POST /focus-sessions` · `GET /focus-sessions/current`                           | 6   |
+| `POST /focus-sessions/{id}/pause` · `/resume` · `/stop` · `PUT` · `DELETE`               | 6   |
+| `GET` · `POST /journal` · `PUT` · `DELETE /journal/{id}`                                 | 6   |
+| `POST /journal/{id}/files` · `DELETE …/files/{file_id}` · `GET /attachments/{id}`        | 6   |
+| `GET /timeline?q&journey_id&type&from&to&limit`                                          | 6   |
 
 ### Rewards, reminders, reports, sync
 
@@ -125,6 +125,14 @@ Notes on the M5 endpoints:
 - `PUT` on a task, milestone or idea needs the `base_revision` it was edited from.
 - Errors: `task_blocked` (409) when ticking a task that waits for another; `active_limit_reached` (409) when one more journey would pass the user's limit.
 - Deleting an idea is deleting its journey.
+
+Notes on the M6 endpoints:
+
+- There is one running or paused session per user; starting another answers `focus_running` (409).
+- Pause, resume and stop are safe to repeat: asking for the state a session is already in changes nothing.
+- `elapsed_s` is worked out by the server when it answers. The app counts on from there.
+- An attachment is sent and received as base64, at most 5 MB. Its route alone accepts a larger body (8 MB), so a reverse proxy must allow that too.
+- Search is the timeline with `q`: every word must appear somewhere in the item or its journey's name.
 
 ## 3. Type generation
 

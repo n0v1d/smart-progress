@@ -217,6 +217,41 @@ pub async fn record(
         .await
 }
 
+/// An entry made by the server itself, for work it timed.
+pub(crate) async fn add(
+    write: &mut Write<'_>,
+    journey_id: Uuid,
+    metric_id: Uuid,
+    amount: Decimal,
+    at: DateTime<Utc>,
+    note: &str,
+    replaces: Option<Uuid>,
+) -> Result<Uuid, ApiError> {
+    let user = users::get(&mut *write.tx, write.user_id).await?;
+    let zone = journey_rules::timezone(&user.timezone)?;
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO progress_events (id, user_id, journey_id, metric_id, kind, amount,
+             occurred_at, local_date, timezone, note, replaces_id, change_seq)
+         VALUES ($1, $2, $3, $4, 'add', $5, $6, $7, $8, $9, $10, $11)",
+    )
+    .bind(id)
+    .bind(write.user_id)
+    .bind(journey_id)
+    .bind(metric_id)
+    .bind(amount)
+    .bind(at)
+    .bind(at.with_timezone(&zone).date_naive())
+    .bind(&user.timezone)
+    .bind(note)
+    .bind(replaces)
+    .bind(write.seq)
+    .execute(&mut *write.tx)
+    .await?;
+    bump(write, metric_id).await?;
+    Ok(id)
+}
+
 /// Undo. The entry stays in the history and stops counting.
 pub async fn void(
     pool: &PgPool,
@@ -264,7 +299,7 @@ fn late_time(
         .ok_or_else(|| ApiError::field("on", "That day does not exist here."))
 }
 
-async fn bump(write: &mut Write<'_>, metric_id: Uuid) -> Result<(), ApiError> {
+pub(crate) async fn bump(write: &mut Write<'_>, metric_id: Uuid) -> Result<(), ApiError> {
     sqlx::query(
         "UPDATE metrics SET revision = revision + 1, change_seq = $3, updated_at = now()
          WHERE user_id = $1 AND id = $2",

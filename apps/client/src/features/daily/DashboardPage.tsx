@@ -1,6 +1,7 @@
 import type { Dashboard, User } from "@momentum/shared-types";
 import { useState } from "react";
 import { Link } from "react-router";
+import { useFocusList } from "../focus/queries";
 import { accentStyle } from "../journeys/catalog";
 import { formatDay, formatMinutes, formatProgress, plural } from "../journeys/format";
 import { MomentumLine } from "../journeys/MomentumLine";
@@ -113,6 +114,8 @@ function Overview({ data, weekStart }: { data: Dashboard; weekStart: number }) {
         </Section>
       )}
 
+      <FocusToday />
+
       <Section title="This week">
         <p className="tabular-nums">
           {week.planned > 0 && `${week.met} of ${week.planned} planned sessions met · `}
@@ -178,5 +181,20 @@ function JourneyList({ items }: { items: { id: string; name: string; note?: stri
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Time on the focus timer, once there is some. */
+function FocusToday() {
+  const focus = useFocusList();
+  const total = Math.floor((focus.data?.total_s ?? 0) / 60);
+  if (!(total > 0)) return null;
+  return (
+    <Section title="Focus">
+      <p>
+        {formatMinutes(Math.floor((focus.data?.today_s ?? 0) / 60))} today · {formatMinutes(total)}{" "}
+        in all
+      </p>
+    </Section>
   );
 }

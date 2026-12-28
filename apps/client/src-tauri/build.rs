@@ -11,6 +11,8 @@ fn main() {
         "sign_in",
         "create_account",
         "sign_out",
+        "set_timer",
+        "save_download",
     ]);
     if let Err(error) =
         tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

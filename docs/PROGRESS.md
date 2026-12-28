@@ -8,7 +8,50 @@
 | M3 Journeys and progress | done: CI passes on macOS (both) and Windows |
 | M4 Daily discipline | done: CI passes on macOS (both) and Windows; not yet deployed |
 | M5 Project management | built and tested on the Mac; not yet deployed |
-| M6 – M12 | not started |
+| M6 Focus and journal | built and tested on the Mac; not yet deployed |
+| M7 – M12 | not started |
+
+## M6 report (2026-12-28)
+
+**1. Implemented.** A focus timer (pomodoro, countdown, stopwatch) with pause, breaks, session notes,
+correction and deletion, which survives quitting and allows only one running session. A menu bar or
+tray item with the time and a notification when it is up. A journal with what was done, learned,
+problems, solutions, next action, confidence, time spent, Markdown notes and attachments. A searchable
+timeline. On a journey's page: where you left off, and its focus time.
+
+**2. Files.** Rules: `crates/domain/src/focus.rs`. Server: `migrations/0006_focus_journal.sql`,
+`services/{focus,journal,timeline}.rs`, `routes/{focus,journal}.rs`, `tests/focus.rs`. Core:
+`src-tauri/src/{timer,downloads}.rs`, `platform/tray.rs`. UI: `features/{focus,journal,timeline}/`.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 11. Rules: [CALCULATIONS.md](CALCULATIONS.md).
+
+**4. How it works.** The server stores when a session started and how long it was paused; elapsed time
+is subtraction. The screen shows it and hands the same numbers to the core, which counts on for the
+tray. Finishing a session on a time journey adds an ordinary progress entry.
+
+**5. Run locally.** [README](../README.md), unchanged.
+
+**6. Manual tests to try.** Start a stopwatch, quit the app, open it again. Start a one-minute
+countdown, minimise the window, and watch the menu bar and the notification. Pause and resume. Finish a
+session on a time journey and see its progress. Write an entry with a next action, attach a picture and
+save it to Downloads. Search the timeline.
+
+**7. Automated results.** 140 Rust tests and 36 UI tests pass; 2 Keychain tests are skipped unless asked
+for. Clippy, rustfmt, Biome and TypeScript are clean. The Mac release app builds.
+
+**8. Limitations.**
+
+- The new screens were checked in a browser against a real server. The tray, the notification and
+  saving to Downloads have **not** been seen working in the desktop app, and nothing was tried on
+  Windows beyond what CI builds.
+- The timer needs the server to start, pause and stop until offline work arrives (M9).
+- Closing the window quits the app, so no notification arrives until it is opened again.
+- Attachments are limited to 5 MB and 10 per entry.
+- The timeline shows at most 500 items; search narrows it.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned while building M6".
+
+**10. Next.** M7: XP, levels, achievements and personal rewards.
 
 ## M5 report (2026-12-28)
 

@@ -31,3 +31,12 @@ export type IdeaFields = components["schemas"]["IdeaFields"];
 
 export * from "./forms";
 export * from "./server-address";
+export type FocusSession = components["schemas"]["FocusSession"];
+export type FocusList = components["schemas"]["FocusList"];
+export type CurrentFocus = components["schemas"]["CurrentFocus"];
+export type JournalEntry = components["schemas"]["JournalEntry"];
+export type JournalList = components["schemas"]["JournalList"];
+export type EntryFields = components["schemas"]["EntryFields"];
+export type Attachment = components["schemas"]["Attachment"];
+export type Timeline = components["schemas"]["Timeline"];
+export type TimelineItem = components["schemas"]["TimelineItem"];

@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/api/v1/attachments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_attachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/bootstrap": {
         parameters: {
             query?: never;
@@ -235,6 +251,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/focus-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_focus"];
+        put?: never;
+        post: operations["start_focus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/focus-sessions/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["current_focus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/focus-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["correct_focus"];
+        post?: never;
+        delete: operations["delete_focus"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/focus-sessions/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pause_focus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/focus-sessions/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resume_focus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/focus-sessions/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stop_focus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/heatmap": {
         parameters: {
             query?: never;
@@ -294,6 +406,70 @@ export interface paths {
         put?: never;
         post: operations["start_idea"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_journal"];
+        put?: never;
+        post: operations["create_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_entry"];
+        post?: never;
+        delete: operations["delete_entry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_attachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/journal/{id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_attachment"];
         options?: never;
         head?: never;
         patch?: never;
@@ -575,6 +751,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/today": {
         parameters: {
             query?: never;
@@ -629,6 +821,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Attachment: {
+            /** Format: uuid */
+            id: string;
+            /** @description What the bytes are, as far as the server can tell. */
+            mime: string;
+            name: string;
+            /** Format: int64 */
+            size: number;
+        };
+        AttachmentContent: {
+            content_type: string;
+            /** @description Base64. */
+            data: string;
+            name: string;
+        };
         /** @description Tokens go to the app's Rust core only, never to its web interface. */
         AuthResponse: {
             access_token: string;
@@ -657,6 +864,19 @@ export interface components {
         ChangePassword: {
             current_password: string;
             new_password: string;
+        };
+        CorrectFocus: {
+            /** Format: int64 */
+            base_revision: number;
+            /**
+             * Format: int64
+             * @description 0 to 720.
+             */
+            minutes: number;
+            note: string;
+        };
+        CurrentFocus: {
+            session?: components["schemas"]["FocusSession"] | null;
         };
         Dashboard: {
             /** @description Finished in the last 30 days. */
@@ -779,6 +999,27 @@ export interface components {
             name: string;
             platform: string;
         };
+        EntryFields: {
+            /** @description Markdown. */
+            body?: string;
+            completed?: string;
+            /**
+             * Format: int32
+             * @description 1 to 5.
+             */
+            confidence?: number | null;
+            /** Format: uuid */
+            journey_id?: string | null;
+            learned?: string;
+            /**
+             * Format: int32
+             * @description Time spent, 1 to 1440.
+             */
+            minutes?: number | null;
+            next_action?: string;
+            problems?: string;
+            solutions?: string;
+        };
         FieldError: {
             field: string;
             message: string;
@@ -788,6 +1029,55 @@ export interface components {
             content_type: string;
             /** @description Base64. */
             data: string;
+        };
+        FocusList: {
+            /** @description Finished sessions, newest first, at most 50. */
+            items: components["schemas"]["FocusSession"][];
+            /**
+             * Format: int64
+             * @description Pomodoros run to the end today, for choosing the next break.
+             */
+            pomodoros_today: number;
+            /** Format: int64 */
+            today_s: number;
+            /**
+             * Format: int64
+             * @description All finished sessions, not only those listed.
+             */
+            total_s: number;
+        };
+        FocusSession: {
+            /**
+             * Format: int64
+             * @description Seconds of focus when this answer was made.
+             */
+            elapsed_s: number;
+            /** Format: date-time */
+            ended_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            journey_id?: string | null;
+            journey_name?: string | null;
+            /** Format: date */
+            local_date?: string | null;
+            /** @description `pomodoro`, `countdown` or `stopwatch`. */
+            mode: string;
+            note: string;
+            /**
+             * Format: int32
+             * @description Seconds a pomodoro or countdown runs for.
+             */
+            planned_s?: number | null;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            started_at: string;
+            /** @description `running`, `paused` or `finished`. */
+            state: string;
+            /** Format: uuid */
+            task_id?: string | null;
+            task_title?: string | null;
         };
         Health: {
             status: string;
@@ -865,6 +1155,39 @@ export interface components {
             /** Format: int32 */
             active_limit: number;
             items: components["schemas"]["Idea"][];
+        };
+        JournalEntry: {
+            /** @description Markdown. */
+            body: string;
+            completed: string;
+            /**
+             * Format: int32
+             * @description 1 (lost) to 5 (confident).
+             */
+            confidence?: number | null;
+            files: components["schemas"]["Attachment"][];
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            journey_id?: string | null;
+            journey_name?: string | null;
+            learned: string;
+            /** Format: date */
+            local_date: string;
+            /** Format: int32 */
+            minutes?: number | null;
+            next_action: string;
+            /** Format: date-time */
+            occurred_at: string;
+            problems: string;
+            /** Format: int64 */
+            revision: number;
+            solutions: string;
+        };
+        JournalList: {
+            /** @description Newest first. */
+            items: components["schemas"]["JournalEntry"][];
+            more: boolean;
         };
         Journey: {
             accent: string;
@@ -1039,6 +1362,11 @@ export interface components {
             id: string;
             name: string;
         };
+        NewAttachment: {
+            /** @description Base64. */
+            data: string;
+            name: string;
+        };
         NewDaysOff: {
             /** @description Required when `from` has passed. */
             edit_history?: boolean;
@@ -1191,6 +1519,19 @@ export interface components {
             weekdays?: number | null;
             weekly_target?: string | null;
         };
+        StartFocus: {
+            /** Format: uuid */
+            journey_id?: string | null;
+            /** @description `pomodoro`, `countdown` or `stopwatch`. */
+            mode: string;
+            /**
+             * Format: int32
+             * @description Required unless the mode is `stopwatch`: 1 to 720.
+             */
+            planned_minutes?: number | null;
+            /** Format: uuid */
+            task_id?: string | null;
+        };
         StartIdea: {
             /** Format: int64 */
             base_revision: number;
@@ -1199,6 +1540,9 @@ export interface components {
             method: string;
             /** @description `active` or `planned`. */
             status: string;
+        };
+        StopFocus: {
+            note?: string | null;
         };
         StoredFile: {
             /** Format: uuid */
@@ -1269,6 +1613,33 @@ export interface components {
             id: string;
             title: string;
         };
+        Timeline: {
+            items: components["schemas"]["TimelineItem"][];
+            more: boolean;
+        };
+        TimelineItem: {
+            /** @description Seconds for a focus session, the amount for a progress entry. */
+            amount?: string | null;
+            /** Format: date-time */
+            at: string;
+            detail: string;
+            /** @description `add`, `set` or `correct` for progress; the status of a journey. */
+            entry_kind?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            journey_id?: string | null;
+            journey_name?: string | null;
+            /** @description `journal`, `focus`, `progress`, `task`, `milestone` or `journey`. */
+            kind: string;
+            /** Format: date */
+            local_date: string;
+            method?: string | null;
+            /** @description What was written or finished. Empty when the numbers say it all. */
+            title: string;
+            /** @description The unit and method of a progress entry. */
+            unit?: string | null;
+        };
         /** @description How today stands, in the user's timezone. */
         Today: {
             /** @description Work done today on the primary metric. */
@@ -1330,6 +1701,11 @@ export interface components {
             /** Format: int64 */
             base_revision: number;
             to: string;
+        };
+        UpdateEntry: {
+            /** Format: int64 */
+            base_revision: number;
+            entry: components["schemas"]["EntryFields"];
         };
         UpdateIdea: {
             /** Format: int64 */
@@ -1430,6 +1806,35 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_attachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentContent"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     bootstrap: {
         parameters: {
             query?: never;
@@ -1896,6 +2301,240 @@ export interface operations {
             };
         };
     };
+    list_focus: {
+        parameters: {
+            query?: {
+                journey_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusList"];
+                };
+            };
+        };
+    };
+    start_focus: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartFocus"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSession"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    current_focus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentFocus"];
+                };
+            };
+        };
+    };
+    correct_focus: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectFocus"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSession"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_focus: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pause_focus: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSession"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resume_focus: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSession"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stop_focus: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopFocus"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSession"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     heatmap: {
         parameters: {
             query?: {
@@ -2065,6 +2704,193 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_journal: {
+        parameters: {
+            query?: {
+                journey_id?: string;
+                /** @description 1 to 500, default 30. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalList"];
+                };
+            };
+        };
+    };
+    create_entry: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryFields"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_entry: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEntry"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_entry: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_attachment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAttachment"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_attachment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalEntry"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2911,6 +3737,35 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    timeline: {
+        parameters: {
+            query?: {
+                /** @description Words that must all appear. */
+                q?: string;
+                journey_id?: string;
+                /** @description `journal`, `focus`, `progress`, `task`, `milestone` or `journey`. */
+                type?: string;
+                from?: string;
+                to?: string;
+                /** @description 1 to 500, default 50. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
                 };
             };
         };

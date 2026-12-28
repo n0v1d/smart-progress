@@ -58,3 +58,20 @@ export const signIn = (email: string, password: string) =>
 export const createAccount = (account: NewAccount) => invoke<User>("create_account", { account });
 
 export const signOut = (everywhere: boolean) => invoke<void>("sign_out", { everywhere });
+
+/** What the tray shows. The core counts on from here by itself. */
+export interface TrayTimer {
+  id: string;
+  label: string;
+  elapsedS: number;
+  plannedS?: number | undefined;
+  paused: boolean;
+  /** A break rather than focus. */
+  rest: boolean;
+}
+
+export const setTimer = (timer: TrayTimer | null) => invoke<void>("set_timer", { timer });
+
+/** Saves into the Downloads folder and returns the name it was saved under. */
+export const saveDownload = (name: string, data: string) =>
+  invoke<string>("save_download", { name, data });

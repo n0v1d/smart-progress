@@ -16,6 +16,7 @@ import { accentStyle, actionLabel, ICONS, STATUS_LABELS } from "./catalog";
 import { formatAmount, formatDay, formatDone, formatProgress, plural } from "./format";
 import { History } from "./History";
 import { JourneyForm } from "./JourneyForm";
+import { LeftOff } from "./LeftOff";
 import { LogForm } from "./LogForm";
 import { MomentumLine } from "./MomentumLine";
 import { OtherMeasures } from "./OtherMeasures";
@@ -222,6 +223,8 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
           <p className="select-text">{nextStep(journey)}</p>
         </Section>
       )}
+
+      <LeftOff journey={journey} />
 
       {metric.method === "milestones" && (
         <Section title="Milestones">

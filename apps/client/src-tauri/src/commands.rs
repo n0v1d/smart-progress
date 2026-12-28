@@ -1,16 +1,21 @@
 //! The functions the web interface may call.
 
+use std::time::SystemTime;
+
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 use url::Url;
 
 use crate::{
     config_store::{ConfigStore, ServerConfig},
+    downloads,
     http::{self, Api, ApiRequest, ApiResponse, HttpError, Meta},
     platform,
     server_url::{self, UrlError},
     session::{Session, Status},
+    timer::{Timer, TimerState},
 };
 
 #[derive(Debug, Serialize)]
@@ -229,4 +234,30 @@ pub async fn api_request(
         return Ok(api.send(&server, request, None).await?);
     }
     Ok(session.send(&api, &config, request).await?)
+}
+
+/// Puts the running timer in the tray, or clears it.
+#[tauri::command]
+pub fn set_timer(app: AppHandle, state: State<'_, TimerState>, timer: Option<Timer>) {
+    if let Some(announcement) = state.set(timer, SystemTime::now()) {
+        platform::tray::announce(&app, &announcement);
+    }
+}
+
+/// Saves an attachment to the Downloads folder and returns the file's name.
+#[tauri::command]
+pub fn save_download(app: AppHandle, name: String, data: String) -> Result<String, CommandError> {
+    let bytes = STANDARD
+        .decode(data)
+        .map_err(|_| CommandError::new("bad_request", "The file could not be read."))?;
+    let directory = app
+        .path()
+        .download_dir()
+        .map_err(|error| CommandError::new("storage", format!("No Downloads folder: {error}")))?;
+    let path = downloads::save(&directory, &name, &bytes).map_err(|error| {
+        CommandError::new("storage", format!("Could not save the file: {error}"))
+    })?;
+    Ok(path
+        .file_name()
+        .map_or(name, |file| file.to_string_lossy().into_owned()))
 }

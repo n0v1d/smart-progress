@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { formatAmount, formatDay, formatMinutes } from "../journeys/format";
+import { describe, useTimeline } from "../timeline/queries";
 import { Loading } from "./Loading";
 import { useDay } from "./queries";
 
@@ -18,6 +19,16 @@ const STATUS: Record<string, string> = {
 /** What happened on the day picked in a heatmap. */
 export function DayDetail({ date, journeyId }: { date: string; journeyId: string | undefined }) {
   const day = useDay(date);
+  const recorded = useTimeline({
+    from: date,
+    to: date,
+    limit: 100,
+    ...(journeyId && { journey_id: journeyId }),
+  });
+  /* The day's amounts and tasks are listed above; these are the rest. */
+  const written = (recorded.data?.items ?? []).filter(
+    (item) => item.local_date === date && (item.kind === "journal" || item.kind === "focus"),
+  );
   const journeys = (day.data?.journeys ?? []).filter((j) => !journeyId || j.id === journeyId);
   const minutes = Number(day.data?.minutes ?? 0);
 
@@ -37,7 +48,9 @@ export function DayDetail({ date, journeyId }: { date: string; journeyId: string
                 .join(" · ")}
             </p>
           )}
-          {journeys.length === 0 && <p className="text-muted">Nothing recorded.</p>}
+          {journeys.length === 0 && written.length === 0 && (
+            <p className="text-muted">Nothing recorded.</p>
+          )}
           <ul className="mt-1 flex flex-col gap-2">
             {journeys.map((journey) => (
               <li key={journey.id}>
@@ -68,6 +81,18 @@ export function DayDetail({ date, journeyId }: { date: string; journeyId: string
               </li>
             ))}
           </ul>
+          {written.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-1 text-xs">
+              {written.map((item) => (
+                <li key={item.id} className="line-clamp-2 select-text">
+                  <span className="text-muted">
+                    {item.kind === "journal" ? "Journal" : (item.journey_name ?? "Focus")}:{" "}
+                  </span>
+                  {describe(item)}
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
     </section>

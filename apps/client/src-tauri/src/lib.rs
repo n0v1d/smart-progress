@@ -1,9 +1,11 @@
 mod commands;
 mod config_store;
+mod downloads;
 mod http;
 mod platform;
 mod server_url;
 mod session;
+mod timer;
 
 use tauri::Manager;
 
@@ -16,11 +18,14 @@ pub fn run() {
     let result = builder
         // Opens a journey's links in the normal browser.
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let directory = app.path().app_config_dir()?;
             app.manage(config_store::ConfigStore::load(directory));
             app.manage(http::Api::new()?);
             app.manage(session::Session::new(platform::credential_store()));
+            app.manage(timer::TimerState::default());
+            platform::tray::start(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -33,6 +38,8 @@ pub fn run() {
             commands::sign_in,
             commands::create_account,
             commands::sign_out,
+            commands::set_timer,
+            commands::save_download,
         ])
         .run(tauri::generate_context!());
 

@@ -64,6 +64,8 @@ pub enum ApiError {
     Blocked,
     #[error("too many journeys are active")]
     ActiveLimit,
+    #[error("a focus session is already running")]
+    FocusRunning,
     /// The cause is logged and never sent to the client.
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -156,6 +158,11 @@ impl ApiError {
                 S::CONFLICT,
                 "active_limit_reached",
                 "You are at your limit of active journeys. Complete, pause or archive one first, or raise the limit in Preferences",
+            ),
+            Self::FocusRunning => (
+                S::CONFLICT,
+                "focus_running",
+                "A focus session is already running. Stop it first",
             ),
             Self::Database(_) | Self::Unexpected(_) => (
                 S::INTERNAL_SERVER_ERROR,

@@ -68,6 +68,15 @@ Multiple metrics: only the primary one drives percentage, daily targets and stre
 
 An active journey from 80% up to, but not including, 100% is highlighted.
 
+### Focus sessions
+
+- Elapsed time is now (or the moment of pausing) minus the start, minus earlier pauses. Nothing ticks in the database, so a timer survives any restart.
+- A pomodoro or countdown never counts more than it was set for. A stopwatch is capped at 12 hours.
+- A session ended at the pause, or when its time ran out, not when it was stopped. It counts on the day it ended.
+- If its journey is measured in time (as its main or a second measure), finishing adds the whole minutes as an ordinary entry. Under a minute adds nothing. Correcting the session replaces that entry; deleting it removes it. An entry you undid or edited yourself is left alone.
+- On other journeys a session is recorded as time spent and does not move progress or streaks.
+- Time written in a journal entry is a note and is not added to anything.
+
 ## 4. Daily targets
 
 - Every schedule version has `full_target` and `min_target`, with `0 < min_target ≤ full_target`.

@@ -147,6 +147,18 @@ the old one only if that worked, so a broken backup cannot destroy good data.
 - **Deriving instead of recording.** A tick is stored once, on the task. The judge turns ticks into the same "events" the streak rules already understand, so tasks got streaks and heatmap colour without a second set of rules.
 - **A total that grows.** A day in March must be judged against the tasks that existed in March, or adding a task today would retroactively create missed days. `Timeline::target_on` subtracts what was added later.
 
+## Learned while building M6
+
+- **Store facts, not a ticking number.** The database has no counter that goes up every second. It has `started_at`, `paused_at` and `paused_s`, and elapsed time is subtraction. Nothing can be lost by closing the app, because nothing was running.
+- **Partial unique index.** `CREATE UNIQUE INDEX ... ON focus_sessions (user_id) WHERE ended_at IS NULL` makes PostgreSQL refuse a second unfinished session, even if two requests arrive together. Finished rows are not part of the index, so there can be any number of them.
+- **Two clocks in Rust.** `Instant` only moves forward and is right for measuring short waits, but on macOS it stops while the computer sleeps. The timer uses `SystemTime`, the wall clock, so a nap still counts.
+- **A thread and a `Mutex`.** The tray is updated by a background thread while commands change the timer from others. `Mutex<Option<Running>>` lets only one of them touch it at a time, and the compiler will not let you forget to lock it.
+- **Path traversal.** A file name from outside, like `../../.ssh/key`, must never be used as a path. Keep only the last part, and write with `create_new` so nothing is overwritten.
+- **Request size limits.** The server refuses bodies over 1 MB, and one route raises its own limit for attachments. Base64 makes data a third larger, so 5 MB travels as about 6.7 MB.
+- **Markdown and XSS.** Markdown can contain HTML. `react-markdown` does not render it, so a pasted `<img onerror=...>` cannot run code.
+- **`UNION ALL`.** The timeline is one query that stacks rows from six tables into the same columns, then sorts and filters them together.
+- **`useSyncExternalStore`.** How React reads a value kept outside components, here the break timer in `localStorage`, and redraws when it changes.
+
 ## Read next
 
 The Rust Book (chapters 1–10), the Tauri v2 "Process Model" page, and the SQLx README.

@@ -127,6 +127,12 @@ async function start(handle: (sent: Sent) => unknown, journeys: object[] = [jour
     if (sent.path === "/api/v1/journeys") return reply({ items: journeys });
     if (sent.path === "/api/v1/categories") return reply({ items: [] });
     if (sent.path.includes("/history")) return reply({ items: [], next_cursor: null });
+    if (sent.path === "/api/v1/focus-sessions/current") return reply({ session: null });
+    if (sent.path.startsWith("/api/v1/focus-sessions")) {
+      return reply({ items: [], total_s: 0, today_s: 0, pomodoros_today: 0 });
+    }
+    if (sent.path.startsWith("/api/v1/journal")) return reply({ items: [], more: false });
+    if (sent.path.startsWith("/api/v1/timeline")) return reply({ items: [], more: false });
     if (sent.path.endsWith("/tasks")) return reply({ items: [], journey });
     if (sent.path.endsWith("/milestones")) return reply({ items: [], overall: null, journey });
     return reply(journey);

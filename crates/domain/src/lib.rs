@@ -5,6 +5,7 @@
 
 pub mod days;
 pub mod events;
+pub mod focus;
 pub mod progress;
 pub mod schedule;
 pub mod status;

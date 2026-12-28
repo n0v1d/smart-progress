@@ -1,6 +1,7 @@
 //! The only place for operating-system specific code.
 
 mod credentials;
+pub mod tray;
 
 pub use credentials::credential_store;
 

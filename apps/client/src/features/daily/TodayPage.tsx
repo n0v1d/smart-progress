@@ -264,6 +264,15 @@ function Row({
           </Button>
         )}
         {canQuickAdd(journey) && <QuickAdd journey={journey} onLogged={onLogged} />}
+        {journey.status === "active" && metric.method === "time" && (
+          <Link
+            to={`/focus?journey=${journey.id}`}
+            aria-label={`Focus on ${journey.name}`}
+            className="cursor-default rounded-control px-3 py-2 text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            Focus
+          </Link>
+        )}
         {journey.status === "active" && metric.method === "tasks" && journey.next_task && (
           <TickNext journeyId={journey.id} task={journey.next_task} />
         )}
