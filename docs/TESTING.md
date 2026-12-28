@@ -28,9 +28,9 @@ Tauri's WebDriver support does not cover macOS, so native behaviour on the Mac i
 | Weighted milestones  | the 56.25% example; zero total weight                                        |
 | Timezones            | 23:59 and 00:00 in Asia/Kolkata; daylight saving zones; travel west and east |
 | Missed and rest days | unfinished today; rest between two met days; pause and resume                |
-| Freezes              | monthly allowance; same result after recalculation                           |
-| Historical edits     | removing a day breaks and re-joins streaks                                   |
-| XP                   | repeated toggle; concurrent requests; reversal                               |
+| Freezes              | earned in a row, bought, order of use; same result after recalculation       |
+| Old days             | only today and yesterday change; break limits                                |
+| XP                   | repeated toggle; concurrent requests; reversal; the daily limit              |
 | Duplicates           | same idempotency key twice; same key with a different body → 422             |
 | Offline              | concurrent adds; conflicting sets; edit of a deleted record                  |
 | Timer                | restart, sleep, clock change, second start                                   |

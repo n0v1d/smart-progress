@@ -15,7 +15,6 @@ const user = {
   working_days: 127,
   active_limit: 5,
   theme: "system",
-  freezes_per_month: 2,
   gamification: false,
   onboarded_at: "2026-12-01T00:00:00Z",
 };
@@ -85,6 +84,9 @@ function journey(id: string, name: string, today: object = {}) {
 const today = {
   date: "2026-12-28",
   day_off: null,
+  day_freezes: 1,
+  toward_day_freeze: 3,
+  allowance: { breaks_left: 1, most_days: 4 },
   start_here: "j1",
   items: [
     { group: "scheduled", journey: journey("j1", "Video course") },
@@ -121,7 +123,8 @@ const dashboard = {
   global_streak: { current: 4, best: 9, unit: "days" },
   perfect_streak: { current: 1, best: 3, unit: "days" },
   weekly_streak: { current: 2, best: 2, unit: "weeks" },
-  freezes_left: 2,
+  day_freezes: 2,
+  toward_day_freeze: 3,
   completion_full: 16,
   planned: 2,
   met_min: 1,
@@ -282,7 +285,7 @@ describe("dashboard", () => {
 
     await ui.click(await screen.findByRole("link", { name: "Insights" }));
     expect((await screen.findByRole("region", { name: "Streaks" })).textContent).toContain(
-      "2 streak freezes left",
+      "2 day freezes held",
     );
     expect(section("This week").textContent).toContain("1/2Sessions met3Entries");
 

@@ -24,36 +24,12 @@ pub const FOCUS_PER_DAY: i64 = 4;
 pub const JOURNAL: i64 = 10;
 /// The shortest entry worth points, in characters.
 pub const JOURNAL_CHARACTERS: i32 = 50;
-pub const MILESTONE: i64 = 100;
-pub const STREAK: i64 = 300;
+pub const MILESTONE: i64 = 50;
+pub const COMPLETION: i64 = 100;
+pub const STREAK: i64 = 100;
 pub const STREAK_DAYS: u32 = 30;
-
-/// How big a journey is, which decides what finishing it is worth.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Size {
-    Book,
-    Course,
-    Project,
-}
-
-impl Size {
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "book" => Some(Self::Book),
-            "course" => Some(Self::Course),
-            "project" => Some(Self::Project),
-            _ => None,
-        }
-    }
-
-    pub fn points(self) -> i64 {
-        match self {
-            Self::Book => 250,
-            Self::Course => 500,
-            Self::Project => 1000,
-        }
-    }
-}
+/// The most one date can earn, from everything together.
+pub const DAILY_LIMIT: i64 = 100;
 
 /// One thing worth points. `key` names it, so it can only count once.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -172,13 +148,35 @@ pub fn milestone(id: &str, journey: &str, title: &str, date: NaiveDate) -> Award
     )
 }
 
-pub fn completion(id: &str, name: &str, size: Size, date: NaiveDate) -> Award {
+pub fn completion(id: &str, name: &str, date: NaiveDate) -> Award {
     award(
         format!("completed:{id}"),
-        size.points(),
+        COMPLETION,
         date,
         format!("{name}: finished"),
     )
+}
+
+/// Takes off what a date earned over the limit, as one row of its own.
+pub fn limited(mut awards: Vec<Award>) -> Vec<Award> {
+    let mut per_day: BTreeMap<NaiveDate, i64> = BTreeMap::new();
+    for a in &awards {
+        *per_day.entry(a.date).or_default() += a.amount;
+    }
+    awards.extend(
+        per_day
+            .into_iter()
+            .filter(|&(_, total)| total > DAILY_LIMIT)
+            .map(|(date, total)| {
+                award(
+                    format!("limit:{date}"),
+                    DAILY_LIMIT - total,
+                    date,
+                    format!("Daily limit of {DAILY_LIMIT} XP"),
+                )
+            }),
+    );
+    awards
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -298,6 +296,26 @@ mod tests {
         let sessions = [date(0); 6];
         assert_eq!(total(&focus(&sessions)), 60);
         assert_eq!(total(&journal(&sessions)), 10);
-        assert_eq!(Size::from_name("course").unwrap().points(), 500);
+    }
+
+    #[test]
+    fn a_date_earns_no_more_than_the_limit() {
+        // Three finished journeys and a journal entry on one date, little on the next.
+        let mut awards: Vec<_> = ["a", "b", "c"]
+            .map(|id| completion(id, "Book", date(0)))
+            .into();
+        awards.extend(journal(&[date(0), date(1)]));
+        let awards = limited(awards);
+        let on = |day| {
+            total(
+                &awards
+                    .iter()
+                    .filter(|a| a.date == day)
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            )
+        };
+        assert_eq!(on(date(0)), DAILY_LIMIT);
+        assert_eq!(on(date(1)), JOURNAL);
     }
 }

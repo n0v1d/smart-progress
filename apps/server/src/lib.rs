@@ -148,9 +148,7 @@ fn api() -> OpenApiRouter<AppState> {
         .routes(routes!(routes::journal::timeline))
         .routes(routes!(routes::progression::show))
         .routes(routes!(routes::progression::seen))
-        .routes(routes!(routes::progression::add_reward))
-        .routes(routes!(routes::progression::claim_reward))
-        .routes(routes!(routes::progression::delete_reward))
+        .routes(routes!(routes::progression::buy))
         .routes(routes!(routes::reminders::show, routes::reminders::save))
         .routes(routes!(
             routes::reminders::set_journey,

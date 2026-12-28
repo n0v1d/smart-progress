@@ -2943,6 +2943,56 @@
         }
       }
     },
+    "/api/v1/purchases": {
+      "post": {
+        "tags": [
+          "progression"
+        ],
+        "operationId": "buy",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPurchase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reminders": {
       "get": {
         "tags": [
@@ -3036,143 +3086,6 @@
             }
           },
           "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/rewards": {
-      "post": {
-        "tags": [
-          "progression"
-        ],
-        "operationId": "add_reward",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewReward"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Reward"
-                }
-              }
-            }
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/rewards/{id}": {
-      "delete": {
-        "tags": [
-          "progression"
-        ],
-        "operationId": "delete_reward",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {},
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/rewards/{id}/claim": {
-      "post": {
-        "tags": [
-          "progression"
-        ],
-        "operationId": "claim_reward",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Reward"
-                }
-              }
-            }
-          },
-          "409": {
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3568,6 +3481,28 @@
           }
         }
       },
+      "Allowance": {
+        "type": "object",
+        "description": "What can still be booked as days off.",
+        "required": [
+          "breaks_left",
+          "most_days"
+        ],
+        "properties": {
+          "breaks_left": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Breaks that can still start this month, bought ones included.",
+            "minimum": 0
+          },
+          "most_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The longest a break can be now.",
+            "minimum": 0
+          }
+        }
+      },
       "Attachment": {
         "type": "object",
         "required": [
@@ -3799,7 +3734,8 @@
           "global_streak",
           "perfect_streak",
           "weekly_streak",
-          "freezes_left",
+          "day_freezes",
+          "toward_day_freeze",
           "planned",
           "met_min",
           "week",
@@ -3840,17 +3776,17 @@
             "type": "string",
             "format": "date"
           },
+          "day_freezes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Day freezes held, and days in a row towards the next.",
+            "minimum": 0
+          },
           "deadlines": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Deadline"
             }
-          },
-          "freezes_left": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Freezes the global streak has left this month.",
-            "minimum": 0
           },
           "global_streak": {
             "$ref": "#/components/schemas/Streak"
@@ -3883,6 +3819,11 @@
             "$ref": "#/components/schemas/Streak"
           },
           "planned": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "toward_day_freeze": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -4410,6 +4351,45 @@
           }
         }
       },
+      "Freezes": {
+        "type": "object",
+        "required": [
+          "day",
+          "toward_day",
+          "day_every",
+          "streak_every",
+          "journeys"
+        ],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Day freezes held, earned and bought.",
+            "minimum": 0
+          },
+          "day_every": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "journeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JourneyFreezes"
+            }
+          },
+          "streak_every": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "toward_day": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -4810,7 +4790,6 @@
           "status",
           "next_statuses",
           "start_date",
-          "size",
           "revision",
           "metric",
           "other_metrics",
@@ -4938,10 +4917,6 @@
               }
             ]
           },
-          "size": {
-            "type": "string",
-            "description": "`book`, `course` or `project`: what finishing it is worth."
-          },
           "start_date": {
             "type": "string",
             "format": "date"
@@ -5039,6 +5014,36 @@
           }
         }
       },
+      "JourneyFreezes": {
+        "type": "object",
+        "description": "One journey's earned streak freezes.",
+        "required": [
+          "journey_id",
+          "name",
+          "held",
+          "toward"
+        ],
+        "properties": {
+          "held": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "journey_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "toward": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days in a row towards the next one.",
+            "minimum": 0
+          }
+        }
+      },
       "JourneyInput": {
         "type": "object",
         "description": "Everything about a journey that can be edited. An update replaces all of it.",
@@ -5108,13 +5113,6 @@
               }
             ]
           },
-          "size": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "`book`, `course` or `project`."
-          },
           "start_date": {
             "type": [
               "string",
@@ -5132,6 +5130,13 @@
               "string",
               "null"
             ]
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only when a journey measured by tasks is created: what there is to do."
           },
           "unit_label": {
             "type": "string"
@@ -5495,10 +5500,6 @@
           "kind"
         ],
         "properties": {
-          "edit_history": {
-            "type": "boolean",
-            "description": "Required when `from` has passed."
-          },
           "from": {
             "type": "string",
             "format": "date"
@@ -5572,15 +5573,7 @@
               "null"
             ],
             "format": "date",
-            "description": "Instead of `occurred_at`: the day the work was done, for something\nlogged late. Only for `add`, up to a year back."
-          },
-          "replaces_id": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "uuid",
-            "description": "Set when editing history: the entry to replace."
+            "description": "Instead of `occurred_at`: the day the work was done, for something\nlogged late. Only for `add`, and only yesterday."
           }
         },
         "additionalProperties": false
@@ -5633,20 +5626,15 @@
         },
         "additionalProperties": false
       },
-      "NewReward": {
+      "NewPurchase": {
         "type": "object",
         "required": [
-          "title",
-          "cost"
+          "item"
         ],
         "properties": {
-          "cost": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Its price in points."
-          },
-          "title": {
-            "type": "string"
+          "item": {
+            "type": "string",
+            "description": "`streak_freeze`, `day_freeze`, `longer_break` or `extra_break`."
           }
         },
         "additionalProperties": false
@@ -5865,11 +5853,13 @@
           "xp_for_level",
           "today_xp",
           "balance",
+          "daily_limit",
+          "shop",
+          "freezes",
           "news",
           "achievements",
           "records",
-          "history",
-          "rewards"
+          "history"
         ],
         "properties": {
           "achievements": {
@@ -5881,11 +5871,19 @@
           "balance": {
             "type": "integer",
             "format": "int64",
-            "description": "Points not yet spent on rewards."
+            "description": "Points not yet spent in the shop."
+          },
+          "daily_limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The most one day can earn."
           },
           "enabled": {
             "type": "boolean",
             "description": "Off hides all of this; points are still counted."
+          },
+          "freezes": {
+            "$ref": "#/components/schemas/Freezes"
           },
           "history": {
             "type": "array",
@@ -5911,10 +5909,10 @@
               "$ref": "#/components/schemas/Record"
             }
           },
-          "rewards": {
+          "shop": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Reward"
+              "$ref": "#/components/schemas/ShopItem"
             }
           },
           "today_xp": {
@@ -6277,39 +6275,6 @@
         },
         "additionalProperties": false
       },
-      "Reward": {
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "cost",
-          "revision"
-        ],
-        "properties": {
-          "claimed_at": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "cost": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "revision": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "title": {
-            "type": "string"
-          }
-        }
-      },
       "Schedule": {
         "type": "object",
         "required": [
@@ -6418,6 +6383,39 @@
             "format": "int64"
           },
           "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ShopItem": {
+        "type": "object",
+        "description": "Something the shop sells.",
+        "required": [
+          "code",
+          "title",
+          "description",
+          "price",
+          "held"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`streak_freeze`, `day_freeze`, `longer_break` or `extra_break`."
+          },
+          "description": {
+            "type": "string"
+          },
+          "held": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Bought and not yet used.",
+            "minimum": 0
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
             "type": "string"
           }
         }
@@ -6551,7 +6549,9 @@
         "required": [
           "current",
           "best",
-          "unit"
+          "unit",
+          "freezes",
+          "toward_freeze"
         ],
         "properties": {
           "best": {
@@ -6560,6 +6560,17 @@
             "minimum": 0
           },
           "current": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "freezes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Earned streak freezes held, and days in a row towards the next. Always\n0 for a times-per-week plan.",
+            "minimum": 0
+          },
+          "toward_freeze": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -6932,9 +6943,15 @@
           "met_min",
           "met_full",
           "global_streak",
+          "day_freezes",
+          "toward_day_freeze",
+          "allowance",
           "upcoming"
         ],
         "properties": {
+          "allowance": {
+            "$ref": "#/components/schemas/Allowance"
+          },
           "completion_full": {
             "type": [
               "integer",
@@ -6955,6 +6972,12 @@
           "date": {
             "type": "string",
             "format": "date"
+          },
+          "day_freezes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Day freezes held, and days in a row towards the next.",
+            "minimum": 0
           },
           "day_off": {
             "type": [
@@ -6994,6 +7017,11 @@
             ],
             "format": "uuid",
             "description": "The journey to begin with."
+          },
+          "toward_day_freeze": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           },
           "upcoming": {
             "type": "array",
@@ -7163,14 +7191,6 @@
               "null"
             ]
           },
-          "freezes_per_month": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int32",
-            "description": "0 to 10."
-          },
           "gamification": {
             "type": [
               "boolean",
@@ -7258,7 +7278,6 @@
           "week_start",
           "working_days",
           "active_limit",
-          "freezes_per_month",
           "theme",
           "gamification"
         ],
@@ -7272,11 +7291,6 @@
           },
           "email": {
             "type": "string"
-          },
-          "freezes_per_month": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Missed days each streak forgives in a month."
           },
           "gamification": {
             "type": "boolean",

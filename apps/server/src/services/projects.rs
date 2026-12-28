@@ -270,6 +270,7 @@ pub async fn add_task(
     .fetch_one(&mut *write.tx)
     .await?;
     set_needs(&mut write, journey_id, id, &input.needs).await?;
+    journeys::settle_completion(&mut write, journey_id).await?;
     let list = task_list(&mut write.tx, user_id, journey_id).await?;
     write.finish(StatusCode::CREATED, &list).await
 }
@@ -313,6 +314,7 @@ pub async fn update_task(
         return Err(ApiError::StaleRevision);
     }
     set_needs(&mut write, journey_id, task_id, &input.needs).await?;
+    journeys::settle_completion(&mut write, journey_id).await?;
     let list = task_list(&mut write.tx, user_id, journey_id).await?;
     write.finish(StatusCode::OK, &list).await
 }
@@ -346,6 +348,10 @@ pub async fn complete_task(
         if done && !tasks::blocked_by(&tree, index).is_empty() {
             return Err(ApiError::Blocked);
         }
+        if !done && let Some(on) = rows[index].completed_on {
+            let today = local_today(&mut write).await?;
+            crate::services::progress::check_recent(on, today)?;
+        }
         let at = when("at", at)?;
         let user = users::get(&mut *write.tx, user_id).await?;
         let today = at
@@ -364,6 +370,7 @@ pub async fn complete_task(
         .execute(&mut *write.tx)
         .await?;
     }
+    journeys::settle_completion(&mut write, journey_id).await?;
     let list = task_list(&mut write.tx, user_id, journey_id).await?;
     write.finish(StatusCode::OK, &list).await
 }
@@ -389,6 +396,7 @@ pub async fn delete_task(
     .bind(write.seq)
     .execute(&mut *write.tx)
     .await?;
+    journeys::settle_completion(&mut write, journey_id).await?;
     let list = task_list(&mut write.tx, user_id, journey_id).await?;
     write.finish(StatusCode::OK, &list).await
 }
@@ -492,6 +500,7 @@ pub async fn add_milestone(
     .execute(&mut *write.tx)
     .await?;
     touch_measure(&mut write, journey_id).await?;
+    journeys::settle_completion(&mut write, journey_id).await?;
     let list = milestone_list(&mut write.tx, user_id, journey_id).await?;
     write.finish(StatusCode::CREATED, &list).await
 }
@@ -535,6 +544,7 @@ pub async fn update_milestone(
         return Err(ApiError::StaleRevision);
     }
     touch_measure(&mut write, journey_id).await?;
+    journeys::settle_completion(&mut write, journey_id).await?;
     let list = milestone_list(&mut write.tx, user_id, journey_id).await?;
     write.finish(StatusCode::OK, &list).await
 }
@@ -560,6 +570,7 @@ pub async fn delete_milestone(
     .execute(&mut *write.tx)
     .await?;
     touch_measure(&mut write, journey_id).await?;
+    journeys::settle_completion(&mut write, journey_id).await?;
     let list = milestone_list(&mut write.tx, user_id, journey_id).await?;
     write.finish(StatusCode::OK, &list).await
 }

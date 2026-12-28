@@ -413,7 +413,7 @@ pub async fn report(
         .collect();
     by_journey.sort_by_key(|s| std::cmp::Reverse(s.minutes));
 
-    let overall = judgement.overall();
+    let overall = judgement.overall.clone();
     let mut forecasts: Vec<_> = judgement
         .journeys
         .iter()

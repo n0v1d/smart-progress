@@ -21,6 +21,19 @@ pub fn percent(current: Decimal, target: Decimal) -> Option<Decimal> {
     Some(current.checked_mul(Decimal::ONE_HUNDRED)? / target)
 }
 
+/// What to show as done: never past the target.
+pub fn shown(current: Decimal, target: Option<Decimal>) -> Decimal {
+    match target {
+        Some(target) if target > Decimal::ZERO => current.min(target),
+        _ => current,
+    }
+}
+
+/// Everything asked for has been done, so the journey is complete.
+pub fn reached(current: Decimal, target: Option<Decimal>) -> bool {
+    target.is_some_and(|target| target > Decimal::ZERO && current >= target)
+}
+
 /// The whole-number percentage to show. Always rounds down, so 99.9 never reads as 100.
 pub fn display_percent(percent: Decimal) -> Decimal {
     percent.floor()
@@ -75,6 +88,17 @@ mod tests {
     fn going_over_the_target_is_clamped() {
         assert_eq!(percent(d("120"), d("100")), Some(d("100")));
         assert_eq!(remaining(d("120"), d("100")), Decimal::ZERO);
+    }
+
+    #[test]
+    fn extra_work_is_not_shown_past_the_target() {
+        assert_eq!(shown(d("104"), Some(d("100"))), d("100"));
+        assert_eq!(shown(d("99"), Some(d("100"))), d("99"));
+        assert_eq!(shown(d("104"), None), d("104"));
+        assert!(reached(d("100"), Some(d("100"))));
+        assert!(!reached(d("99"), Some(d("100"))));
+        // A task list without tasks is not finished.
+        assert!(!reached(d("0"), Some(d("0"))));
     }
 
     #[test]

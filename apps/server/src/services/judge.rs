@@ -8,7 +8,8 @@ use momentum_domain::{
     days::{Day, Exception, Inactive, Span, Timeline, Version},
     events::{self, Kind},
     schedule::{Mode, Plan},
-    streaks::{self, Everything, JourneyStreak, Overall},
+    shop::Item,
+    streaks::{Bought, Everything, JourneyStreak, Overall},
     tasks,
     tracking::Method,
 };
@@ -82,6 +83,8 @@ pub struct Judgement {
     pub tasks: Vec<TaskRow>,
     /// Measures whose amounts are minutes.
     pub time_metrics: HashSet<Uuid>,
+    /// The streaks across every journey, whichever were asked for.
+    pub overall: Overall,
 }
 
 impl Judgement {
@@ -89,25 +92,35 @@ impl Judgement {
         u32::try_from(self.user.week_start).unwrap_or(1)
     }
 
-    fn freezes(&self) -> u32 {
-        u32::try_from(self.user.freezes_per_month).unwrap_or(0)
-    }
-
-    /// The streaks across every journey judged.
-    pub fn overall(&self) -> Overall {
-        let journeys: Vec<_> = self
+    /// Shares the freezes out over every journey's days.
+    fn protect(&mut self, bought: &Bought) {
+        let week_start = self.week_start();
+        let days: Vec<Vec<Day>> = self
+            .journeys
+            .iter_mut()
+            .map(|j| std::mem::take(&mut j.days))
+            .collect();
+        let mut pairs: Vec<_> = self
             .journeys
             .iter()
-            .map(|j| (j.timeline(&self.everyone), j.days.clone()))
+            .zip(days)
+            .map(|(j, days)| (j.timeline(&self.everyone), days))
             .collect();
-        Everything {
-            journeys: &journeys,
+        let (streaks, overall) = Everything {
+            journeys: &mut pairs,
             everyone: &self.everyone,
             today: self.today,
-            week_start: self.week_start(),
-            freezes_per_month: self.freezes(),
+            week_start,
+            bought,
         }
-        .streaks()
+        .settle();
+        let days: Vec<Vec<Day>> = pairs.into_iter().map(|(_, days)| days).collect();
+        for (journey, (days, streak)) in self.journeys.iter_mut().zip(days.into_iter().zip(streaks))
+        {
+            journey.days = days;
+            journey.streak = streak;
+        }
+        self.overall = overall;
     }
 }
 
@@ -174,15 +187,34 @@ pub async fn judge(
         .with_timezone(&timezone(&user.timezone)?)
         .date_naive();
 
-    let rows = journeys::list(db, user_id, only).await?;
-    let metrics = journeys::metrics(db, user_id, only).await?;
-    let schedules = journeys::schedules(db, user_id, only).await?;
-    let spans = journeys::spans(db, user_id, only).await?;
+    // Every journey is loaded even when one is asked for: a day freeze is shared
+    // by all of them.
+    let rows = journeys::list(db, user_id, None).await?;
+    let metrics = journeys::metrics(db, user_id, None).await?;
+    let schedules = journeys::schedules(db, user_id, None).await?;
+    let spans = journeys::spans(db, user_id, None).await?;
     let exceptions = days::exceptions(db, user_id).await?;
-    let entries = crate::db::events::list(db, user_id, only).await?;
-    let task_rows = store::tasks(db, user_id, only).await?;
-    let needs = store::needs(db, user_id, only).await?;
-    let milestones = store::milestones(db, user_id, only).await?;
+    let entries = crate::db::events::list(db, user_id, None).await?;
+    let task_rows = store::tasks(db, user_id, None).await?;
+    let needs = store::needs(db, user_id, None).await?;
+    let milestones = store::milestones(db, user_id, None).await?;
+    let purchases: Vec<(String, NaiveDate)> = sqlx::query_as(
+        "SELECT item, local_date FROM purchases WHERE user_id = $1 ORDER BY local_date",
+    )
+    .bind(user_id)
+    .fetch_all(&mut *db)
+    .await?;
+    let bought_on = |item: Item| {
+        purchases
+            .iter()
+            .filter(|(code, _)| code == item.code())
+            .map(|&(_, date)| date)
+            .collect()
+    };
+    let bought = Bought {
+        streak: bought_on(Item::StreakFreeze),
+        day: bought_on(Item::DayFreeze),
+    };
 
     let mut log: HashMap<Uuid, Vec<events::Event>> = HashMap::new();
     for row in &entries {
@@ -211,6 +243,7 @@ pub async fn judge(
             .map(|m| m.id)
             .collect(),
         user,
+        overall: Overall::default(),
     };
     for row in rows {
         let mut primary = metrics
@@ -273,20 +306,17 @@ pub async fn judge(
             streak: None,
             row,
         };
-        let timeline = judged.timeline(&judgement.everyone);
-        let mut days = timeline.days(today);
-        let streak = streaks::journey(
-            &timeline,
-            &mut days,
-            judgement.week_start(),
-            judgement.freezes(),
-        );
-        judged.days = days;
-        judged.streak = streak;
+        judged.days = judged.timeline(&judgement.everyone).days(today);
         judgement.journeys.push(judged);
     }
     judgement.log = log;
     judgement.entries = entries;
     judgement.tasks = task_rows;
+    judgement.protect(&bought);
+    if let Some(id) = only {
+        judgement.journeys.retain(|j| j.row.id == id);
+        judgement.entries.retain(|e| e.journey_id == id);
+        judgement.tasks.retain(|t| t.journey_id == id);
+    }
     Ok(judgement)
 }

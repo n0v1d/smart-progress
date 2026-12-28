@@ -177,6 +177,24 @@ describe("journeys", () => {
     });
   });
 
+  it("takes several tasks while creating a journey", async () => {
+    const { writes, ui } = await start(() => reply(journey, 201), []);
+
+    await ui.click(await screen.findByRole("button", { name: "Create your first journey" }));
+    await ui.type(screen.getByLabelText("Name"), "Launch");
+    await ui.click(screen.getByRole("radio", { name: "Tasks" }));
+    await ui.type(screen.getByLabelText("Task 1"), "Outline{Enter}");
+    await ui.type(await screen.findByLabelText("Task 2"), "Write");
+    await ui.click(screen.getByRole("button", { name: "Add task" }));
+    await ui.click(screen.getByRole("button", { name: "Create journey" }));
+
+    await vi.waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]?.body).toMatchObject({
+      method: "tasks",
+      details: { tasks: ["Outline", "Write"] },
+    });
+  });
+
   it("stores time goals typed in hours as minutes", async () => {
     const { writes, ui } = await start(() => reply(journey, 201), []);
 

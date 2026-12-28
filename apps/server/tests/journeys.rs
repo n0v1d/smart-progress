@@ -131,25 +131,15 @@ async fn set_and_correct_need_the_latest_revision(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn undo_and_edit_keep_the_history(pool: PgPool) {
+async fn removed_entries_stay_in_the_history_and_old_days_are_locked(pool: PgPool) {
     let app = server(&pool);
     let user = owner(&app).await;
     let journey = user.create(course()).await;
 
     let (_, first) = user.log(&journey, "add", "4").await;
-    let mut edit = entry(&first["journey"], "add", "2");
-    edit["replaces_id"] = first["event"]["id"].clone();
-    let (status, edited) = user.post("/api/v1/progress-events", edit).await;
-    assert_eq!(status, StatusCode::CREATED, "{edited}");
-    assert_eq!(edited["journey"]["metric"]["current"], "28");
-    assert_eq!(
-        edited["event"]["occurred_at"],
-        first["event"]["occurred_at"]
-    );
-
     let void = format!(
         "/api/v1/progress-events/{}/void",
-        edited["event"]["id"].as_str().unwrap()
+        first["event"]["id"].as_str().unwrap()
     );
     for _ in 0..2 {
         let (status, undone) = user
@@ -158,16 +148,73 @@ async fn undo_and_edit_keep_the_history(pool: PgPool) {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(undone["metric"]["current"], "26");
     }
-
     let (_, history) = user.get(&format!("{}/history", path(&journey))).await;
-    let mut reasons: Vec<_> = history["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|item| item["voided"].as_str().unwrap().to_owned())
-        .collect();
-    reasons.sort();
-    assert_eq!(reasons, ["edit", "undo"]);
+    assert_eq!(history["items"][0]["voided"], "undo");
+
+    let (_, second) = user.log(&journey, "add", "1").await;
+    sqlx::query("UPDATE progress_events SET local_date = local_date - 2")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let void = format!(
+        "/api/v1/progress-events/{}/void",
+        second["event"]["id"].as_str().unwrap()
+    );
+    let (status, answer) = user
+        .send(Method::POST, &void, Some(Uuid::now_v7()), None)
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
+}
+
+#[sqlx::test]
+async fn reaching_the_target_completes_the_journey(pool: PgPool) {
+    let app = server(&pool);
+    let user = owner(&app).await;
+    let journey = user.create(course()).await;
+
+    // More than was left is kept, but never shown past the target.
+    let (status, logged) = user.log(&journey, "add", "80").await;
+    assert_eq!(status, StatusCode::CREATED, "{logged}");
+    assert_eq!(logged["journey"]["status"], "completed");
+    assert_eq!(logged["journey"]["metric"]["current"], "100");
+
+    let void = format!(
+        "/api/v1/progress-events/{}/void",
+        logged["event"]["id"].as_str().unwrap()
+    );
+    let (_, undone) = user
+        .send(Method::POST, &void, Some(Uuid::now_v7()), None)
+        .await;
+    assert_eq!(undone["status"], "active", "{undone}");
+    assert_eq!(undone["metric"]["current"], "26");
+}
+
+#[sqlx::test]
+async fn a_task_journey_is_done_when_every_task_is(pool: PgPool) {
+    let app = server(&pool);
+    let user = owner(&app).await;
+    let mut body = course();
+    body["method"] = "tasks".into();
+    body["details"]["tasks"] = json!(["Outline", "Write"]);
+    let journey = user.create(body).await;
+    assert_eq!(journey["status"], "active", "{journey}");
+
+    let (_, list) = user.get(&format!("{}/tasks", path(&journey))).await;
+    let tasks = list["items"].as_array().unwrap().clone();
+    assert_eq!(tasks.len(), 2, "{list}");
+    let tick = |index: usize, done: bool| {
+        let url = format!(
+            "/api/v1/tasks/{}/completion",
+            tasks[index]["id"].as_str().unwrap()
+        );
+        let user = &user;
+        async move { user.post(&url, json!({ "done": done })).await }
+    };
+    let (status, list) = tick(0, true).await;
+    assert_eq!(status, StatusCode::OK, "{list}");
+    assert_eq!(list["journey"]["status"], "active");
+    assert_eq!(tick(1, true).await.1["journey"]["status"], "completed");
+    assert_eq!(tick(1, false).await.1["journey"]["status"], "active");
 }
 
 #[sqlx::test]

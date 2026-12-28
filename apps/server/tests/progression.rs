@@ -1,11 +1,11 @@
-//! Points, achievements and rewards, against a real database.
+//! Points, achievements and the shop, against a real database.
 
 #![allow(clippy::unwrap_used)]
 
 mod common;
 
 use axum::http::{Method, StatusCode};
-use common::{User, account, course, measured, owner, path, server};
+use common::{User, account, course, owner, path, server};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -85,48 +85,48 @@ async fn points_are_counted_once_and_taken_back_when_undone(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn finishing_a_journey_is_worth_its_size_and_rewards_are_bought(pool: PgPool) {
+async fn a_day_has_a_limit_and_the_shop_needs_points(pool: PgPool) {
     let app = server(&pool);
     let user = owner(&app).await;
-    let mut body = measured("count", "videos", "0", Some("10"));
-    body["details"]["size"] = json!("course");
-    let journey = user.create(body).await;
-    assert_eq!(journey["size"], "course");
+    let buy = || {
+        write(
+            &user,
+            Method::POST,
+            "/api/v1/purchases",
+            Some(json!({ "item": "streak_freeze" })),
+        )
+    };
 
-    let reward = json!({ "title": "New headphones", "cost": 400 });
-    let (status, reward) = write(&user, Method::POST, "/api/v1/rewards", Some(reward)).await;
-    assert_eq!(status, StatusCode::CREATED, "{reward}");
-    let claim = format!("/api/v1/rewards/{}/claim", reward["id"].as_str().unwrap());
-    let (status, problem) = write(&user, Method::POST, &claim, None).await;
-    assert_eq!(status, StatusCode::CONFLICT);
-    assert_eq!(problem["code"], "not_enough_xp");
-
-    let change = json!({ "to": "completed", "base_revision": journey["revision"] });
-    let (status, body) = write(
-        &user,
-        Method::POST,
-        &format!("{}/transitions", path(&journey)),
-        Some(change),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    let done = progression(&user).await;
-    assert_eq!(done["xp"], 500, "{done}");
-    assert_eq!(done["level"], 3);
-
-    let (status, claimed) = write(&user, Method::POST, &claim, None).await;
-    assert_eq!(status, StatusCode::OK, "{claimed}");
-    // Claiming twice does not spend twice.
-    write(&user, Method::POST, &claim, None).await;
+    // Three journeys finished on one date are still one day's worth.
+    for _ in 0..3 {
+        let journey = user.create(course()).await;
+        user.log(&journey, "add", "74").await;
+    }
     let after = progression(&user).await;
-    assert_eq!(after["balance"], 100);
-    assert_eq!(after["xp"], 500);
+    assert_eq!(after["xp"], 100, "{after}");
+    let (status, answer) = buy().await;
+    assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+    assert_eq!(answer["code"], "not_enough_xp");
 
-    // Nobody else sees any of it.
-    let other = account(&app, "other@example.com", false).await;
+    // One of them finished the day before adds that day's worth.
+    sqlx::query(
+        "UPDATE journeys SET completed_at = completed_at - interval '1 day'
+         WHERE id = (SELECT id FROM journeys LIMIT 1)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(progression(&user).await["xp"], 200);
+    let (status, answer) = buy().await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
+    let after = progression(&user).await;
+    assert_eq!(after["balance"], 0, "{after}");
+    assert_eq!(after["xp"], 200);
+    assert_eq!(after["shop"][0]["held"], 1);
+
+    // None of this is anyone else's.
+    let other = account(&app, "second@example.com", false).await;
     let theirs = progression(&other).await;
     assert_eq!(theirs["xp"], 0);
-    assert!(theirs["rewards"].as_array().unwrap().is_empty());
-    let (status, _) = write(&other, Method::POST, &claim, None).await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(theirs["shop"][0]["held"], 0);
 }

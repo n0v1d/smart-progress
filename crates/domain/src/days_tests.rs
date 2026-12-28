@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     events::{self, Event, Kind},
-    streaks::{self, Everything, Streak, Unit, Week},
+    streaks::{self, Bought, Everything, Streak, Unit, Week},
 };
 
 const EVERY_DAY: Mode = Mode::Weekdays(127);
@@ -86,12 +86,31 @@ impl Journey {
         }
     }
 
-    fn streak(&self, today: u32, freezes: u32) -> (Streak, Vec<DayStatus>) {
+    /// The streak and each day's status, with `bought` streak freezes.
+    fn judged(&self, today: u32, bought: &[u32]) -> (streaks::JourneyStreak, Vec<DayStatus>) {
         let everyone = BTreeMap::new();
         let timeline = self.timeline(&everyone);
-        let mut days = timeline.days(march(today));
-        let result = streaks::journey(&timeline, &mut days, 1, freezes).unwrap();
-        (result.streak, days.iter().map(|d| d.status).collect())
+        let days = timeline.days(march(today));
+        let mut journeys = [(timeline, days)];
+        let bought = Bought {
+            streak: bought.iter().map(|&day| march(day)).collect(),
+            day: Vec::new(),
+        };
+        let (mut result, _) = Everything {
+            journeys: &mut journeys,
+            everyone: &everyone,
+            today: march(today),
+            week_start: 1,
+            bought: &bought,
+        }
+        .settle();
+        let statuses = journeys[0].1.iter().map(|d| d.status).collect();
+        (result.remove(0).unwrap(), statuses)
+    }
+
+    fn streak(&self, today: u32) -> (Streak, Vec<DayStatus>) {
+        let (result, statuses) = self.judged(today, &[]);
+        (result.streak, statuses)
     }
 }
 
@@ -102,14 +121,14 @@ fn streak(current: u32, best: u32) -> Streak {
 #[test]
 fn the_minimum_keeps_a_streak_and_an_unfinished_today_does_not_break_it() {
     let journey = Journey::new(EVERY_DAY, 3, 1, &[(2, 3), (3, 1)]);
-    let (result, statuses) = journey.streak(4, 0);
+    let (result, statuses) = journey.streak(4);
     assert_eq!(result, streak(2, 2));
     assert_eq!(
         statuses,
         [DayStatus::MetFull, DayStatus::MetMin, DayStatus::Pending]
     );
     // Once that day is over, it is missed.
-    let (result, statuses) = journey.streak(5, 0);
+    let (result, statuses) = journey.streak(5);
     assert_eq!(result, streak(0, 2));
     assert_eq!(statuses[2], DayStatus::Missed);
 }
@@ -118,30 +137,90 @@ fn the_minimum_keeps_a_streak_and_an_unfinished_today_does_not_break_it() {
 fn days_that_are_not_planned_neither_add_nor_break() {
     // Friday, then Monday. The weekend work counts for nothing here.
     let journey = Journey::new(WEEKDAYS, 1, 1, &[(6, 1), (7, 5), (9, 1)]);
-    let (result, _) = journey.streak(9, 0);
+    let (result, _) = journey.streak(9);
     assert_eq!(result.current, 2);
 }
 
 #[test]
-fn freezes_save_missed_days_until_the_month_runs_out() {
-    let done = [(2, 1), (4, 1), (6, 1), (8, 1)];
+fn three_days_in_a_row_earn_a_freeze_that_saves_one() {
+    let done = [(2, 1), (3, 1), (4, 1), (6, 1), (8, 1)];
     let journey = Journey::new(EVERY_DAY, 1, 1, &done);
-    let (result, statuses) = journey.streak(8, 2);
-    // Days 3 and 5 are frozen; day 7 is not, so the run starts again.
-    assert_eq!(result, streak(1, 3));
-    assert_eq!(statuses[1], DayStatus::Frozen);
+    let (result, statuses) = journey.judged(8, &[]);
+    // Day 5 is saved. Day 7 has nothing left, so the run starts again.
     assert_eq!(statuses[3], DayStatus::Frozen);
     assert_eq!(statuses[5], DayStatus::Missed);
-    assert_eq!(journey.streak(8, 3).0, streak(4, 4));
+    assert_eq!(result.streak, streak(1, 4));
+    assert_eq!((result.freezes, result.toward_freeze), (0, 1));
+}
+
+#[test]
+fn no_more_than_two_earned_freezes_are_held() {
+    let done: Vec<_> = (2..=10).map(|day| (day, 1)).collect();
+    let journey = Journey::new(EVERY_DAY, 1, 1, &done);
+    assert_eq!(journey.judged(10, &[]).0.freezes, 2);
+    let (result, statuses) = journey.judged(14, &[]);
+    assert_eq!(statuses[9..11], [DayStatus::Frozen; 2]);
+    assert_eq!(statuses[11], DayStatus::Missed);
+    assert_eq!(result.streak, streak(0, 9));
+}
+
+#[test]
+fn a_bought_freeze_never_reaches_into_the_past() {
+    let journey = Journey::new(EVERY_DAY, 1, 1, &[(2, 1), (4, 1)]);
+    // Bought on the day itself, or a day too late.
+    assert_eq!(journey.judged(4, &[3]).1[1], DayStatus::Frozen);
+    assert_eq!(journey.judged(4, &[4]).1[1], DayStatus::Missed);
 }
 
 #[test]
 fn a_freeze_is_not_spent_without_a_streak() {
     let journey = Journey::new(EVERY_DAY, 1, 1, &[(5, 1), (7, 1)]);
-    let (result, statuses) = journey.streak(7, 1);
+    let (result, statuses) = journey.judged(7, &[2]);
     assert_eq!(statuses[..3], [DayStatus::Missed; 3]);
     assert_eq!(statuses[4], DayStatus::Frozen);
-    assert_eq!(result.current, 2);
+    assert_eq!(result.streak.current, 2);
+}
+
+#[test]
+fn ten_days_earn_a_day_freeze_that_covers_every_journey() {
+    let done: Vec<_> = (2..=11).map(|day| (day, 1)).collect();
+    let journeys = [
+        Journey::new(EVERY_DAY, 1, 1, &done),
+        Journey::new(EVERY_DAY, 1, 1, &done),
+    ];
+    let everyone = BTreeMap::new();
+    let mut timelines: Vec<_> = journeys
+        .iter()
+        .map(|j| {
+            let timeline = j.timeline(&everyone);
+            let days = timeline.days(march(16));
+            (timeline, days)
+        })
+        .collect();
+    let (_, overall) = Everything {
+        journeys: &mut timelines,
+        everyone: &everyone,
+        today: march(16),
+        week_start: 1,
+        bought: &Bought::default(),
+    }
+    .settle();
+    // Days 12 and 13 use each journey's own two, day 14 the day freeze.
+    for (_, days) in &timelines {
+        let statuses: Vec<_> = days[10..14].iter().map(|d| d.status).collect();
+        assert_eq!(
+            statuses,
+            [
+                DayStatus::Frozen,
+                DayStatus::Frozen,
+                DayStatus::Frozen,
+                DayStatus::Missed
+            ]
+        );
+    }
+    assert_eq!(overall.frozen, [march(12), march(13), march(14)]);
+    assert_eq!(overall.global, streak(0, 10));
+    assert_eq!(overall.day_freezes, 0);
 }
 
 #[test]
@@ -149,7 +228,7 @@ fn pauses_and_rest_days_keep_the_streak() {
     let journey = Journey::new(EVERY_DAY, 1, 1, &[(2, 1), (3, 1), (7, 1)])
         .span(Inactive::Paused, 4, Some(5))
         .except(6, Exception::Rest);
-    let (result, statuses) = journey.streak(7, 0);
+    let (result, statuses) = journey.streak(7);
     assert_eq!(result.current, 3);
     assert_eq!(
         statuses[2..5],
@@ -163,7 +242,7 @@ fn a_moved_session_is_due_on_its_new_day() {
     let journey = Journey::new(WEEKDAYS, 1, 1, &[(5, 1), (7, 1)])
         .except(6, Exception::Rest)
         .except(7, Exception::Extra);
-    let (result, statuses) = journey.streak(7, 0);
+    let (result, statuses) = journey.streak(7);
     assert_eq!(statuses[4], DayStatus::Rest);
     assert_eq!(statuses[5], DayStatus::MetFull);
     assert_eq!(result.current, 2);
@@ -173,19 +252,19 @@ fn a_moved_session_is_due_on_its_new_day() {
 fn the_day_a_journey_ends_can_still_be_won_and_later_days_are_ignored() {
     let journey =
         Journey::new(EVERY_DAY, 1, 1, &[(2, 1), (3, 1), (5, 9)]).span(Inactive::Ended, 3, None);
-    let (result, statuses) = journey.streak(6, 0);
+    let (result, statuses) = journey.streak(6);
     assert_eq!(result, streak(2, 2));
     assert_eq!(statuses[2..], [DayStatus::NotScheduled; 3]);
 
     let abandoned = Journey::new(EVERY_DAY, 1, 1, &[(2, 1)]).span(Inactive::Ended, 3, None);
-    assert_eq!(abandoned.streak(6, 0).0.current, 1);
+    assert_eq!(abandoned.streak(6).0.current, 1);
 }
 
 #[test]
 fn nothing_is_asked_once_the_target_is_reached() {
     let mut journey = Journey::new(EVERY_DAY, 3, 1, &[(2, 3), (3, 2)]);
     journey.target = Some(d(5));
-    let (result, statuses) = journey.streak(6, 0);
+    let (result, statuses) = journey.streak(6);
     // The last 2 of 5 is a full day.
     assert_eq!(statuses[..2], [DayStatus::MetFull; 2]);
     assert_eq!(statuses[2..], [DayStatus::NotScheduled; 3]);
@@ -197,19 +276,14 @@ fn times_per_week_counts_weeks() {
     // Weeks of 2, 9 and 16 March; three sessions asked.
     let done = [(2, 1), (4, 1), (6, 1), (10, 1), (11, 1), (14, 1), (17, 1)];
     let journey = Journey::new(Mode::TimesPerWeek(3), 1, 1, &done);
-    let everyone = BTreeMap::new();
-    let timeline = journey.timeline(&everyone);
-    let mut days = timeline.days(march(18));
-    let result = streaks::journey(&timeline, &mut days, 1, 2).unwrap();
+    let (result, _) = journey.judged(18, &[]);
     assert_eq!(result.unit, Unit::Weeks);
     // This week is still open.
     assert_eq!(result.streak, streak(2, 2));
     assert_eq!(result.week, Some(Week { done: 1, needed: 3 }));
 
     // A week later it has been missed.
-    let mut days = timeline.days(march(24));
-    let result = streaks::journey(&timeline, &mut days, 1, 2).unwrap();
-    assert_eq!(result.streak, streak(0, 2));
+    assert_eq!(journey.judged(24, &[]).0.streak, streak(0, 2));
 }
 
 #[test]
@@ -218,12 +292,11 @@ fn a_holiday_lowers_the_weekly_requirement() {
     for day in 4..=8 {
         journey = journey.except(day, Exception::Vacation);
     }
-    let everyone = BTreeMap::new();
-    let timeline = journey.timeline(&everyone);
-    let mut days = timeline.days(march(8));
-    let result = streaks::journey(&timeline, &mut days, 1, 0).unwrap();
     // 3 × 2 available days ÷ 7, rounded down.
-    assert_eq!(result.week, Some(Week { done: 1, needed: 0 }));
+    assert_eq!(
+        journey.judged(8, &[]).0.week,
+        Some(Week { done: 1, needed: 0 })
+    );
 }
 
 #[test]
@@ -240,21 +313,23 @@ fn overall(journeys: &[Journey], today: u32, rest: &[u32]) -> streaks::Overall {
         .iter()
         .map(|&day| (march(day), Exception::Rest))
         .collect();
-    let judged: Vec<_> = journeys
+    let mut judged: Vec<_> = journeys
         .iter()
         .map(|journey| {
             let timeline = journey.timeline(&everyone);
-            (timeline, timeline.days(march(today)))
+            let days = timeline.days(march(today));
+            (timeline, days)
         })
         .collect();
     Everything {
-        journeys: &judged,
+        journeys: &mut judged,
         everyone: &everyone,
         today: march(today),
         week_start: 1,
-        freezes_per_month: 0,
+        bought: &Bought::default(),
     }
-    .streaks()
+    .settle()
+    .1
 }
 
 #[test]

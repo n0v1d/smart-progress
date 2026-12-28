@@ -11,6 +11,7 @@ import { idempotent, useOperationKey } from "../../lib/operation";
 import { Loading } from "../daily/Loading";
 import { accentStyle, ICONS } from "../journeys/catalog";
 import { plural } from "../journeys/format";
+import { IconPicker } from "../journeys/IconPicker";
 import { JourneyForm } from "../journeys/JourneyForm";
 import { useRefresh } from "../journeys/queries";
 import { Chip, Empty, IconButton } from "../ui/bits";
@@ -190,6 +191,7 @@ function IdeaForm({ idea, onDone }: { idea?: Idea; onDone: () => void }) {
   const operation = useOperationKey();
   const [fields, setFields] = useState({
     name: idea?.name ?? "",
+    icon: idea?.icon ?? "target",
     description: idea?.description ?? "",
     category: idea?.category ?? "",
     priority: idea?.priority ?? "normal",
@@ -221,7 +223,6 @@ function IdeaForm({ idea, onDone }: { idea?: Idea; onDone: () => void }) {
           .split(",")
           .map((skill) => skill.trim())
           .filter(Boolean),
-        icon: idea?.icon ?? "target",
         accent: idea?.accent ?? "indigo",
         links: [...first, ...others],
       };
@@ -268,6 +269,13 @@ function IdeaForm({ idea, onDone }: { idea?: Idea; onDone: () => void }) {
         maxLength={120}
         value={fields.name}
         onChange={(event) => set({ name: event.target.value })}
+      />
+      <IconPicker
+        input={(name) => ({
+          name: `${prefix}-icon`,
+          checked: fields.icon === name,
+          onChange: () => set({ icon: name }),
+        })}
       />
       <Area id={`${prefix}-description`} label="Description">
         <textarea

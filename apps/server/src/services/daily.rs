@@ -5,6 +5,7 @@ use axum::http::StatusCode;
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use momentum_domain::{
     Decimal,
+    breaks::{self, Refused},
     days::{self, Day, DayStatus, Exception},
     schedule::Mode,
     streaks,
@@ -47,6 +48,15 @@ pub struct TodayItem {
     pub journey: Journey,
 }
 
+/// What can still be booked as days off.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Allowance {
+    /// Breaks that can still start this month, bought ones included.
+    pub breaks_left: u32,
+    /// The longest a break can be now.
+    pub most_days: u32,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct TodayView {
     pub date: NaiveDate,
@@ -62,6 +72,10 @@ pub struct TodayView {
     pub met_min: u32,
     pub met_full: u32,
     pub global_streak: Streak,
+    /// Day freezes held, and days in a row towards the next.
+    pub day_freezes: u32,
+    pub toward_day_freeze: u32,
+    pub allowance: Allowance,
     /// Days off from today onwards.
     pub upcoming: Vec<DayOff>,
 }
@@ -105,8 +119,9 @@ pub struct Dashboard {
     pub global_streak: Streak,
     pub perfect_streak: Streak,
     pub weekly_streak: Streak,
-    /// Freezes the global streak has left this month.
-    pub freezes_left: u32,
+    /// Day freezes held, and days in a row towards the next.
+    pub day_freezes: u32,
+    pub toward_day_freeze: u32,
     pub completion_full: Option<u32>,
     pub planned: u32,
     pub met_min: u32,
@@ -186,6 +201,9 @@ fn streak(value: streaks::Streak, unit: &'static str) -> Streak {
         current: value.current,
         best: value.best,
         unit,
+        // Held by journeys, not by these.
+        freezes: 0,
+        toward_freeze: 0,
     }
 }
 
@@ -318,7 +336,9 @@ pub async fn today(pool: &PgPool, user_id: Uuid) -> Result<TodayView, ApiError> 
     let exceptions = store::exceptions(&mut db, user_id).await?;
     let days = today_days(&judgement);
     let plan = plan_of(&days);
-    let overall = judgement.overall();
+    let overall = judgement.overall.clone();
+    let held = store::held(&mut db, user_id).await?;
+    let booked = store::booked_in_month(&mut db, user_id, judgement.today).await?;
 
     let items = views
         .into_iter()
@@ -352,6 +372,12 @@ pub async fn today(pool: &PgPool, user_id: Uuid) -> Result<TodayView, ApiError> 
         met_min: plan.met_min,
         met_full: plan.met_full,
         global_streak: streak(overall.global, "days"),
+        day_freezes: overall.day_freezes,
+        toward_day_freeze: overall.toward_day_freeze,
+        allowance: Allowance {
+            breaks_left: breaks::A_MONTH.saturating_sub(booked) + held.extra,
+            most_days: breaks::DAYS + held.longer * breaks::EXTENSION,
+        },
         upcoming: ranges(&exceptions, &judgement, judgement.today),
     })
 }
@@ -404,7 +430,7 @@ pub async fn dashboard(pool: &PgPool, user_id: Uuid) -> Result<Dashboard, ApiErr
     let views = journeys::views(&mut db, user_id, None, &judgement).await?;
     let today = judgement.today;
     let plan = plan_of(&today_days(&judgement));
-    let overall = judgement.overall();
+    let overall = judgement.overall.clone();
     let week = week_stats(&judgement);
     let zone = journeys::timezone(&judgement.user.timezone)?;
 
@@ -483,10 +509,8 @@ pub async fn dashboard(pool: &PgPool, user_id: Uuid) -> Result<Dashboard, ApiErr
         global_streak: streak(overall.global, "days"),
         perfect_streak: streak(overall.perfect, "days"),
         weekly_streak: streak(overall.weekly, "weeks"),
-        freezes_left: overall.freezes_left(
-            u32::try_from(judgement.user.freezes_per_month).unwrap_or(0),
-            today,
-        ),
+        day_freezes: overall.day_freezes,
+        toward_day_freeze: overall.toward_day_freeze,
         completion_full: plan.completion_full,
         planned: plan.planned,
         met_min: plan.met_min,
@@ -545,7 +569,7 @@ pub async fn heatmap(
     }
     // The global streak's frozen days only mean something across everything.
     let frozen = if request.journey_id.is_none() && request.category.is_none() {
-        judgement.overall().frozen
+        judgement.overall.clone().frozen
     } else {
         Vec::new()
     };
@@ -700,10 +724,9 @@ pub struct SetDays {
     pub to: NaiveDate,
     pub kind: Exception,
     pub journey_id: Option<Uuid>,
-    /// Required to change a day that has passed.
-    pub edit_history: bool,
 }
 
+/// Books a break. There is one free each month, of a few days.
 pub async fn set_days(
     pool: &PgPool,
     user_id: Uuid,
@@ -719,13 +742,47 @@ pub async fn set_days(
     };
     owned(&mut write, request.journey_id).await?;
     let today = journeys::today(&mut write.tx, user_id).await?;
-    if request.from < today && !request.edit_history {
-        return Err(ApiError::field(
-            "from",
-            "That day has passed. Change it as a history edit.",
-        ));
+    if request.from < today {
+        return Err(ApiError::field("from", "Days off start today or later."));
     }
-    for date in span(request.from, request.to, today)? {
+    let dates = span(request.from, request.to, today)?;
+    let taken = store::exceptions(&mut write.tx, user_id)
+        .await?
+        .iter()
+        .any(|e| {
+            dates.contains(&e.local_date)
+                && (e.journey_id.is_none() || e.journey_id == request.journey_id)
+        });
+    if taken {
+        return Err(ApiError::field("from", "One of those days is already off."));
+    }
+    let held = store::held(&mut write.tx, user_id).await?;
+    let booked = store::booked_in_month(&mut write.tx, user_id, request.from).await?;
+    let days = u32::try_from(dates.len()).unwrap_or(u32::MAX);
+    let uses = breaks::book(days, booked, held).map_err(|refused| match refused {
+        Refused::NoBreakLeft => ApiError::field(
+            "from",
+            "This month's break is used. The shop has extra ones.",
+        ),
+        Refused::TooLong { most } if most == breaks::DAYS => {
+            ApiError::field("to", "A break is up to 4 days. The shop has longer ones.")
+        }
+        Refused::TooLong { .. } => {
+            ApiError::field("to", "That is longer than your longer-break items allow.")
+        }
+    })?;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO breaks (user_id, from_date, longer_used, extra_used, change_seq)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id",
+    )
+    .bind(user_id)
+    .bind(request.from)
+    .bind(i16::try_from(uses.longer).unwrap_or(0))
+    .bind(uses.extra)
+    .bind(write.seq)
+    .fetch_one(&mut *write.tx)
+    .await?;
+    for date in dates {
         store::set(
             &mut write.tx,
             user_id,
@@ -733,6 +790,7 @@ pub async fn set_days(
             date,
             request.kind.name(),
             None,
+            Some(id),
             write.seq,
         )
         .await?;
@@ -755,7 +813,7 @@ pub async fn clear_days(
     owned(&mut write, journey_id).await?;
     let today = journeys::today(&mut write.tx, user_id).await?;
     span(from, to, today)?;
-    store::clear(&mut write.tx, user_id, journey_id, from, to).await?;
+    store::clear(&mut write.tx, user_id, journey_id, from, to, today).await?;
     write.finish(StatusCode::NO_CONTENT, &json!(null)).await
 }
 
@@ -819,11 +877,21 @@ pub async fn reschedule(
     let origin = earlier.unwrap_or(from);
     let id = Some(journey_id);
     if earlier.is_none() {
-        store::set(&mut write.tx, user_id, id, from, "rest", None, write.seq).await?;
+        store::set(
+            &mut write.tx,
+            user_id,
+            id,
+            from,
+            "rest",
+            None,
+            None,
+            write.seq,
+        )
+        .await?;
     }
     if to == origin {
         // Back where it started: the move is simply undone.
-        store::clear(&mut write.tx, user_id, id, origin, origin).await?;
+        store::clear(&mut write.tx, user_id, id, origin, origin, today).await?;
     } else {
         store::set(
             &mut write.tx,
@@ -832,6 +900,7 @@ pub async fn reschedule(
             to,
             "extra",
             Some(origin),
+            None,
             write.seq,
         )
         .await?;

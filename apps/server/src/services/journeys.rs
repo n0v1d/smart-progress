@@ -52,8 +52,6 @@ pub struct Journey {
     pub cover_file_id: Option<Uuid>,
     pub start_date: NaiveDate,
     pub deadline: Option<NaiveDate>,
-    /// `book`, `course` or `project`: what finishing it is worth.
-    pub size: String,
     pub completed_at: Option<DateTime<Utc>>,
     pub revision: i64,
     /// The metric that drives percentage and daily targets.
@@ -141,6 +139,10 @@ pub struct Streak {
     /// `days` or `weeks`.
     #[schema(value_type = String)]
     pub unit: &'static str,
+    /// Earned streak freezes held, and days in a row towards the next. Always
+    /// 0 for a times-per-week plan.
+    pub freezes: u32,
+    pub toward_freeze: u32,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, ToSchema)]
@@ -170,8 +172,8 @@ pub struct Details {
     pub cover_file_id: Option<Uuid>,
     pub start_date: Option<NaiveDate>,
     pub deadline: Option<NaiveDate>,
-    /// `None` leaves it as it is.
-    pub size: Option<String>,
+    /// Used when a task journey is created or started.
+    pub tasks: Vec<String>,
     pub links: Vec<JourneyLink>,
     pub measure: Measure,
     pub plan: Option<Plan>,
@@ -292,8 +294,8 @@ fn schedule_view(plan: &Plan) -> Schedule {
 }
 
 fn metric_view(row: &MetricRow, history: &events::History) -> Metric {
-    let current = history.current;
     let target = row.target_value;
+    let current = progress::shown(history.current, target);
     Metric {
         id: row.id,
         method: row.method.clone(),
@@ -411,6 +413,8 @@ pub async fn views(
                     Unit::Days => "days",
                     Unit::Weeks => "weeks",
                 },
+                freezes: s.freezes,
+                toward_freeze: s.toward_freeze,
             });
             journey.week = judged.streak.and_then(|s| s.week).map(|w| Week {
                 done: w.done,
@@ -465,7 +469,6 @@ fn view(
         cover_file_id: row.cover_file_id,
         start_date: row.start_date,
         deadline: row.deadline,
-        size: row.size,
         completed_at: row.completed_at,
         revision: row.revision,
         metric,
@@ -524,9 +527,8 @@ pub async fn create(
 
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO journeys (user_id, name, description, motivation, next_action, icon, accent,
-             priority, status, category_id, cover_file_id, start_date, deadline, change_seq, size)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-             COALESCE($15, 'book'))
+             priority, status, category_id, cover_file_id, start_date, deadline, change_seq)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          RETURNING id",
     )
     .bind(user_id)
@@ -543,7 +545,6 @@ pub async fn create(
     .bind(details.start_date.unwrap_or(date))
     .bind(details.deadline)
     .bind(write.seq)
-    .bind(&details.size)
     .fetch_one(&mut *write.tx)
     .await?;
 
@@ -562,6 +563,8 @@ pub async fn create(
     if let Some(plan) = &details.plan {
         save_plan(&mut write, id, Some(plan), date).await?;
     }
+    insert_tasks(&mut write, id, method, &details.tasks, date).await?;
+    settle_completion(&mut write, id).await?;
 
     let journey = one(&mut write.tx, user_id, id).await?;
     write.finish(StatusCode::CREATED, &journey).await
@@ -594,7 +597,7 @@ pub async fn update(
     sqlx::query(
         "UPDATE journeys SET name = $3, description = $4, motivation = $5, next_action = $6,
              icon = $7, accent = $8, priority = $9, category_id = $10, cover_file_id = $11,
-             start_date = COALESCE($12, start_date), deadline = $13, size = COALESCE($15, size),
+             start_date = COALESCE($12, start_date), deadline = $13,
              revision = revision + 1, change_seq = $14, updated_at = now()
          WHERE user_id = $1 AND id = $2",
     )
@@ -612,7 +615,6 @@ pub async fn update(
     .bind(details.start_date)
     .bind(details.deadline)
     .bind(write.seq)
-    .bind(&details.size)
     .execute(&mut *write.tx)
     .await?;
 
@@ -637,6 +639,7 @@ pub async fn update(
     if json!(wanted) != json!(current.schedule) {
         save_plan(&mut write, id, details.plan.as_ref(), date).await?;
     }
+    settle_completion(&mut write, id).await?;
 
     let journey = one(&mut write.tx, user_id, id).await?;
     write.finish(StatusCode::OK, &journey).await
@@ -683,7 +686,8 @@ pub async fn transition(
         "UPDATE journeys SET status = $3,
              completed_at = CASE $3 WHEN 'completed' THEN now()
                                     WHEN 'archived' THEN completed_at END,
-             revision = revision + 1, change_seq = $4, updated_at = now()
+             auto_completed = false, revision = revision + 1, change_seq = $4,
+             updated_at = now()
          WHERE user_id = $1 AND id = $2",
     )
     .bind(user_id)
@@ -698,6 +702,91 @@ pub async fn transition(
 
     let journey = one(&mut write.tx, user_id, id).await?;
     write.finish(StatusCode::OK, &journey).await
+}
+
+/// The first tasks of a new task journey.
+pub(crate) async fn insert_tasks(
+    write: &mut Write<'_>,
+    journey_id: Uuid,
+    method: Method,
+    titles: &[String],
+    date: NaiveDate,
+) -> Result<(), ApiError> {
+    if method != Method::Tasks {
+        return Ok(());
+    }
+    for title in titles {
+        sqlx::query(
+            "INSERT INTO tasks (user_id, journey_id, title, added_on, change_seq, created_at)
+             VALUES ($1, $2, $3, $4, $5, clock_timestamp())",
+        )
+        .bind(write.user_id)
+        .bind(journey_id)
+        .bind(title)
+        .bind(date)
+        .bind(write.seq)
+        .execute(&mut *write.tx)
+        .await?;
+    }
+    Ok(())
+}
+
+/// Completes a journey that has reached its target, and reopens one completed
+/// that way which no longer has. Call after anything that moves progress.
+pub async fn settle_completion(write: &mut Write<'_>, id: Uuid) -> Result<(), ApiError> {
+    let user_id = write.user_id;
+    let judgement = judge(&mut write.tx, user_id, Some(id)).await?;
+    let Some(judged) = judgement.journeys.first() else {
+        return Ok(());
+    };
+    let reached = progress::reached(judged.history.current, judged.primary.target_value);
+    let ours: bool =
+        sqlx::query_scalar("SELECT auto_completed FROM journeys WHERE user_id = $1 AND id = $2")
+            .bind(user_id)
+            .bind(id)
+            .fetch_one(&mut *write.tx)
+            .await?;
+    let next = match judged.row.status.as_str() {
+        "active" | "paused" if reached => Status::Completed,
+        "completed" if ours && !reached => Status::Active,
+        _ => return Ok(()),
+    };
+    sqlx::query(
+        "UPDATE journeys SET status = $3,
+             completed_at = CASE $3 WHEN 'completed' THEN now() END,
+             auto_completed = ($3 = 'completed'), revision = revision + 1,
+             change_seq = $4, updated_at = now()
+         WHERE user_id = $1 AND id = $2",
+    )
+    .bind(user_id)
+    .bind(id)
+    .bind(status_name(next))
+    .bind(write.seq)
+    .execute(&mut *write.tx)
+    .await?;
+    change_state(write, id, next, judgement.today).await
+}
+
+/// Completes journeys that reached their target before the server did that
+/// itself. Changes nothing when run again.
+pub async fn complete_reached(pool: &PgPool) -> Result<(), ApiError> {
+    let open: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT user_id, id FROM journeys
+         WHERE status IN ('active', 'paused') AND deleted_at IS NULL
+         ORDER BY user_id",
+    )
+    .fetch_all(pool)
+    .await?;
+    for (user_id, id) in open {
+        let mut write = Write::by_server(pool, user_id).await?;
+        let before = one(&mut write.tx, user_id, id).await?;
+        settle_completion(&mut write, id).await?;
+        // Leaving a transaction uncommitted keeps the change counter still.
+        if one(&mut write.tx, user_id, id).await?.status != before.status {
+            write.commit().await?;
+        }
+    }
+    Ok(())
 }
 
 /// Refuses one more active journey than the user allows themselves.

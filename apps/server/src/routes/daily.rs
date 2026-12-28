@@ -29,9 +29,6 @@ pub struct NewDaysOff {
     pub kind: String,
     /// Leave out for every journey.
     pub journey_id: Option<Uuid>,
-    /// Required when `from` has passed.
-    #[serde(default)]
-    pub edit_history: bool,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -121,7 +118,6 @@ pub async fn set_days(
         to: body.to,
         kind,
         journey_id: body.journey_id,
-        edit_history: body.edit_history,
     };
     daily::set_days(&state.pool, auth.user_id, &op, request).await
 }

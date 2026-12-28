@@ -34,14 +34,12 @@ pub struct NewEvent {
     /// Now, when left out.
     pub occurred_at: Option<DateTime<Utc>>,
     /// Instead of `occurred_at`: the day the work was done, for something
-    /// logged late. Only for `add`, up to a year back.
+    /// logged late. Only for `add`, and only yesterday.
     pub on: Option<NaiveDate>,
     #[serde(default)]
     pub note: String,
     /// The metric's revision. Required for `set` and `correct`.
     pub base_revision: Option<i64>,
-    /// Set when editing history: the entry to replace.
-    pub replaces_id: Option<Uuid>,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -72,7 +70,6 @@ pub async fn log(
         on: body.on,
         note: validate::text("note", &body.note, 0, 500, "That is too long.")?,
         base_revision: body.base_revision,
-        replaces_id: body.replaces_id,
     };
     progress::record(&state.pool, auth.user_id, &op, entry).await
 }

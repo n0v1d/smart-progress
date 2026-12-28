@@ -57,7 +57,36 @@ pub struct Write<'a> {
     op: &'a Operation,
 }
 
+/// Stands for the server itself, which repeats nothing.
+static SERVER: Operation = Operation {
+    id: Uuid::nil(),
+    hash: Vec::new(),
+};
+
 impl<'a> Write<'a> {
+    /// A change the server makes on its own. End it with [`Write::commit`].
+    pub async fn by_server(pool: &PgPool, user_id: Uuid) -> Result<Write<'static>, ApiError> {
+        let mut tx = pool.begin().await?;
+        let seq: i64 = sqlx::query_scalar(
+            "UPDATE users SET change_counter = change_counter + 1 WHERE id = $1
+             RETURNING change_counter",
+        )
+        .bind(user_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        Ok(Write {
+            tx,
+            user_id,
+            seq,
+            op: &SERVER,
+        })
+    }
+
+    pub async fn commit(self) -> Result<(), ApiError> {
+        self.tx.commit().await?;
+        Ok(())
+    }
+
     pub async fn begin(
         pool: &PgPool,
         user_id: Uuid,

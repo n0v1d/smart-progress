@@ -109,7 +109,7 @@ async fn today_groups_the_plan_and_says_where_to_start(pool: PgPool) {
     assert_eq!(journey["today"]["left_full"], "1");
     assert_eq!(
         journey["streak"],
-        json!({ "current": 1, "best": 1, "unit": "days" })
+        json!({ "current": 1, "best": 1, "unit": "days", "freezes": 0, "toward_freeze": 1 })
     );
 
     user.log(&journey, "add", "1").await;
@@ -118,87 +118,115 @@ async fn today_groups_the_plan_and_says_where_to_start(pool: PgPool) {
     assert_eq!(groups(&today)[0], pair("Urgent", "done"));
 }
 
+/// As a device that was offline then would send it.
+async fn done_earlier(user: &User<'_>, journey: &Value, day: NaiveDate) {
+    let mut body = entry(journey, "add", "1");
+    body["occurred_at"] = format!("{day}T06:30:00Z").into();
+    let (status, answer) = user.post("/api/v1/progress-events", body).await;
+    assert_eq!(status, StatusCode::CREATED, "{answer}");
+}
+
 #[sqlx::test]
-async fn late_entries_build_a_streak_and_freezes_forgive_a_miss(pool: PgPool) {
+async fn three_days_in_a_row_earn_a_freeze_that_forgives_a_miss(pool: PgPool) {
     let app = server(&pool);
     let user = owner(&app).await;
     let journey = user.create(planned("Videos", "1", "1", 127)).await;
     let today = date(&user).await;
     backdate(&pool, &journey, 4).await;
 
-    // Three days ago and yesterday; the day between was missed.
-    log_on(&user, &journey, today - Days::new(3), "1").await;
-    log_on(&user, &journey, today - Days::new(1), "1").await;
+    for ago in [4, 3, 2] {
+        done_earlier(&user, &journey, today - Days::new(ago)).await;
+    }
+    // Yesterday was missed.
     let now = show(&user, &journey).await;
-    assert_eq!(now["streak"]["current"], 2, "{now}");
+    assert_eq!(now["streak"]["current"], 3, "{now}");
+    assert_eq!(now["streak"]["freezes"], 0);
     assert_eq!(now["today"]["status"], "pending");
-    assert_eq!(now["today"]["credit"], "0");
-
-    let (status, _) = user
-        .send(
-            Method::PATCH,
-            "/api/v1/me",
-            None,
-            Some(&json!({ "freezes_per_month": 0 })),
-        )
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(show(&user, &journey).await["streak"]["current"], 1);
-
-    let mut body = entry(&journey, "add", "1");
-    body["on"] = (today + Days::new(1)).to_string().into();
-    let (status, answer) = user.post("/api/v1/progress-events", body).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
 }
 
 #[sqlx::test]
-async fn days_off_can_be_set_and_removed(pool: PgPool) {
+async fn only_today_and_yesterday_can_be_logged_by_hand(pool: PgPool) {
+    let app = server(&pool);
+    let user = owner(&app).await;
+    let journey = user.create(planned("Videos", "1", "1", 127)).await;
+    let today = date(&user).await;
+    log_on(&user, &journey, today - Days::new(1), "1").await;
+
+    for day in [today - Days::new(2), today + Days::new(1)] {
+        let mut body = entry(&journey, "add", "1");
+        body["on"] = day.to_string().into();
+        let (status, answer) = user.post("/api/v1/progress-events", body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
+    }
+}
+
+#[sqlx::test]
+async fn days_off_are_one_short_break_a_month(pool: PgPool) {
     let app = server(&pool);
     let user = owner(&app).await;
     user.create(planned("Videos", "3", "1", 127)).await;
     let today = date(&user).await;
     let range = |from: NaiveDate, to: NaiveDate| json!({ "from": from.to_string(), "to": to.to_string(), "kind": "vacation" });
+    let book = |days: u64| {
+        let body = range(today, today + Days::new(days - 1));
+        let user = &user;
+        async move { user.post("/api/v1/day-exceptions", body).await }
+    };
 
-    let (status, answer) = user
-        .post("/api/v1/day-exceptions", range(today, today + Days::new(2)))
-        .await;
+    let past = today - Days::new(1);
+    let (status, _) = user.post("/api/v1/day-exceptions", range(past, past)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let (status, answer) = book(5).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
+
+    let (status, answer) = book(3).await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
     let (_, view) = user.get("/api/v1/today").await;
     assert_eq!(view["day_off"], "vacation");
     assert_eq!(view["planned"], 0);
-    assert_eq!(view["upcoming"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        view["allowance"],
+        json!({ "breaks_left": 0, "most_days": 4 })
+    );
     assert_eq!(
         view["upcoming"][0]["to"],
         (today + Days::new(2)).to_string()
     );
 
-    // The same key cannot remove a different range.
-    let key = Uuid::now_v7();
-    let remove = |day: NaiveDate| format!("/api/v1/day-exceptions?from={day}&to={day}");
+    // Removing it before any day has passed gives the break back.
+    let remove = format!(
+        "/api/v1/day-exceptions?from={today}&to={}",
+        today + Days::new(2)
+    );
     let (status, _) = user
-        .send(Method::DELETE, &remove(today), Some(key), None)
+        .send(Method::DELETE, &remove, Some(Uuid::now_v7()), None)
         .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (status, answer) = user
-        .send(
-            Method::DELETE,
-            &remove(today + Days::new(1)),
-            Some(key),
-            None,
-        )
-        .await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{answer}");
     let (_, view) = user.get("/api/v1/today").await;
-    assert_eq!(view["planned"], 1);
+    assert_eq!(view["allowance"]["breaks_left"], 1);
 
-    // Changing the past has to be said out loud.
-    let past = today - Days::new(1);
-    let (status, _) = user.post("/api/v1/day-exceptions", range(past, past)).await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    let mut body = range(past, past);
-    body["edit_history"] = true.into();
-    let (status, _) = user.post("/api/v1/day-exceptions", body).await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    // A bought "longer break" stretches one booking to six days.
+    buy(&pool, "longer_break").await;
+    let (_, view) = user.get("/api/v1/today").await;
+    assert_eq!(view["allowance"]["most_days"], 6);
+    assert_eq!(book(6).await.0, StatusCode::NO_CONTENT);
+    let (_, view) = user.get("/api/v1/today").await;
+    assert_eq!(
+        view["allowance"],
+        json!({ "breaks_left": 0, "most_days": 4 })
+    );
+}
+
+/// As if bought in the shop, without earning the points first.
+async fn buy(pool: &PgPool, item: &str) {
+    sqlx::query(
+        "INSERT INTO purchases (user_id, item, cost, local_date, change_seq)
+         SELECT id, $1, 1, current_date, 0 FROM users",
+    )
+    .bind(item)
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 #[sqlx::test]

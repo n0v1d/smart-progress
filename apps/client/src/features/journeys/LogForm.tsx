@@ -6,6 +6,8 @@ import { ErrorNote } from "../../components";
 import { api, dataFrom } from "../../lib/api";
 import { errorFrom } from "../../lib/native";
 import { idempotent, useOperationKey } from "../../lib/operation";
+import { DurationSlider } from "../ui/DurationSlider";
+import { PILL } from "../ui/toggles";
 import { addDays, formatAmount, formatDay } from "./format";
 import { useRefresh, useReload } from "./queries";
 
@@ -27,8 +29,8 @@ export function LogForm({
   onLogged?: (journey: Journey, entry: ProgressEntry) => void;
 }) {
   const today = journey.today.date;
-  /* Empty means today: the server uses the moment it arrives. */
-  const [on, setOn] = useState("");
+  /* Today is left to the server: it uses the moment the entry arrives. */
+  const [yesterday, setYesterday] = useState(false);
   const [kind, setKind] = useState(metric.kinds[0] ?? "add");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -45,7 +47,7 @@ export function LogForm({
         amount: amount.trim(),
         note: note.trim(),
         base_revision: kind === "add" ? null : metric.revision,
-        on: kind === "add" && on && on !== today ? on : null,
+        on: kind === "add" && yesterday ? addDays(today, -1) : null,
       };
       const key = logKey.keyFor(entry);
       return dataFrom(
@@ -59,7 +61,7 @@ export function LogForm({
       logKey.done();
       setAmount("");
       setNote("");
-      setOn("");
+      setYesterday(false);
       undo.reset();
       onLogged?.(logged.journey, logged.event);
       refresh(logged.journey);
@@ -96,7 +98,34 @@ export function LogForm({
 
   return (
     <form className="flex flex-col gap-2" onSubmit={submit}>
+      {metric.method === "time" && kind === "add" && (
+        <DurationSlider
+          label="Drag to set the time"
+          minutes={Number(amount)}
+          onChange={(minutes) => setAmount(minutes ? String(minutes) : "")}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-2">
+        {kind === "add" && (
+          <fieldset className="flex gap-1 rounded-full bg-sunken p-1">
+            <legend className="sr-only">Which day</legend>
+            {[
+              [false, "Today"],
+              [true, "Yesterday"],
+            ].map(([value, label]) => (
+              <label key={String(label)} className={PILL}>
+                <input
+                  type="radio"
+                  name={`day-${suffix}`}
+                  className="sr-only"
+                  checked={yesterday === value}
+                  onChange={() => setYesterday(value === true)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <Select
           aria-label="What to record"
           className="w-40"
@@ -118,17 +147,6 @@ export function LogForm({
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
         />
-        {kind === "add" && (
-          <Input
-            type="date"
-            aria-label="Date"
-            className="w-38"
-            min={addDays(today, -365)}
-            max={today}
-            value={on || today}
-            onChange={(event) => setOn(event.target.value)}
-          />
-        )}
         <Input
           aria-label="Note"
           className="min-w-32 flex-1"

@@ -50,11 +50,6 @@ export const preferencesSchema = z.object({
     .max(50, "Choose between 1 and 50."),
   theme: z.enum(["system", "light", "dark"]),
   gamification: z.boolean(),
-  freezesPerMonth: z.coerce
-    .number()
-    .int("Choose a whole number.")
-    .min(0, "Choose between 0 and 10.")
-    .max(10, "Choose between 0 and 10."),
 });
 export type PreferencesInput = z.input<typeof preferencesSchema>;
 export type PreferencesForm = z.output<typeof preferencesSchema>;
@@ -102,7 +97,6 @@ export const journeySchema = z
     accent: z.string(),
     startDate: z.string(),
     deadline: z.string(),
-    size: z.enum(["book", "course", "project"]),
     links: z.array(z.object({ title: z.string(), url: z.string().trim() })),
   })
   .refine((form) => form.method !== "custom" || form.unitLabel !== "", {

@@ -301,7 +301,7 @@ pub async fn start(
     sqlx::query(
         "UPDATE journeys SET name = $3, description = $4, motivation = $5, next_action = $6,
              icon = $7, accent = $8, priority = $9, category_id = $10, cover_file_id = $11,
-             start_date = $12, deadline = $13, status = $14, size = COALESCE($16, size),
+             start_date = $12, deadline = $13, status = $14,
              revision = revision + 1,
              change_seq = $15, updated_at = now()
          WHERE user_id = $1 AND id = $2",
@@ -321,7 +321,6 @@ pub async fn start(
     .bind(details.deadline)
     .bind(status_name(status))
     .bind(write.seq)
-    .bind(&details.size)
     .execute(&mut *write.tx)
     .await?;
     // The old measure is retired, not rewritten, along with anything logged on it.
@@ -349,6 +348,8 @@ pub async fn start(
     if let Some(plan) = &details.plan {
         journeys::save_plan(&mut write, id, Some(plan), date).await?;
     }
+    journeys::insert_tasks(&mut write, id, method, &details.tasks, date).await?;
+    journeys::settle_completion(&mut write, id).await?;
 
     let journey = journeys::one(&mut write.tx, user_id, id).await?;
     write.finish(StatusCode::OK, &journey).await

@@ -101,7 +101,8 @@ The brief's "current progress", "current streak", "best streak", "time invested"
 | ------------------- | -------------------------------------------------------------------------------------------------------- |
 | `xp_transactions`   | amount (may be negative), reason, source_key, local_date — append only; index `(user_id, source_key)`    |
 | `user_achievements` | achievement_code, journey_id, unlocked_at, revoked_at                                                    |
-| `rewards`           | title, cost_or_condition, redeemed_at                                                                    |
+| `purchases`         | item, cost, local_date — a row per thing bought in the shop                                              |
+| `breaks`            | from_date, longer_used, extra_used — a booked break and the items it spent                               |
 | `reminders`         | kind, journey_id, time, days, enabled                                                                    |
 | `notifications`     | kind, title, body, dedupe_key (unique per user), deliver_at, delivered_device_id, read_at, snoozed_until |
 | `operations`        | user_id, op_id, request_hash, response `jsonb`, created_at — primary key `(user_id, op_id)`              |
@@ -164,6 +165,12 @@ It contains no password or token. It is **not** encrypted: anyone who can read y
 - `user_achievements`: one row per user and code, with `revoked_at` when it stopped being true.
 - `rewards`: a title, a price and `claimed_at`.
 - `users.gamification`, `users.celebrated_at`, `journeys.size`.
+
+## Built after M10 (`0009_shop_breaks.sql`)
+
+- `purchases` and `breaks`; `day_exceptions.break_id` ties days to their break.
+- `journeys.auto_completed`, so only a journey that finished itself reopens itself.
+- `rewards`, `journeys.size` and `users.freezes_per_month` stay in the database, unused: released migrations are never edited, and dropping data is not worth it.
 
 ## Built in M8 (`0008_reminders.sql`)
 

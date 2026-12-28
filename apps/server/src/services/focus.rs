@@ -345,6 +345,7 @@ pub async fn change(
             .bind(write.seq)
             .execute(&mut *write.tx)
             .await?;
+            settle(&mut write, row.journey_id).await?;
         }
         _ => {}
     }
@@ -426,6 +427,7 @@ pub async fn record(
     if inserted.rows_affected() == 0 {
         return Err(ApiError::field("id", "That session already exists."));
     }
+    settle(&mut write, journey_id).await?;
     let session = find(&mut write.tx, user_id, input.id)
         .await?
         .view(Utc::now());
@@ -435,6 +437,22 @@ pub async fn record(
 }
 
 /// Adds the minutes to the journey's time measure, if it has one.
+/// Time added or taken back may complete a journey, or reopen it.
+async fn settle(write: &mut Write<'_>, journey_id: Option<Uuid>) -> Result<(), ApiError> {
+    match journey_id {
+        Some(id) => journey_rules::settle_completion(write, id).await,
+        None => Ok(()),
+    }
+}
+
+/// A session of an older day is locked, like any entry.
+async fn check_unlocked(write: &mut Write<'_>, ended_at: DateTime<Utc>) -> Result<(), ApiError> {
+    let user = users::get(&mut *write.tx, write.user_id).await?;
+    let zone = journey_rules::timezone(&user.timezone)?;
+    let today = journey_rules::today(&mut write.tx, write.user_id).await?;
+    progress::check_recent(ended_at.with_timezone(&zone).date_naive(), today)
+}
+
 async fn credit(
     write: &mut Write<'_>,
     journey_id: Option<Uuid>,
@@ -504,6 +522,7 @@ pub async fn correct(
     let ended_at = row
         .ended_at
         .ok_or_else(|| ApiError::field("minutes", "Stop the timer first."))?;
+    check_unlocked(&mut write, ended_at).await?;
     if row.revision != base_revision {
         return Err(ApiError::StaleRevision);
     }
@@ -540,6 +559,7 @@ pub async fn correct(
     .bind(write.seq)
     .execute(&mut *write.tx)
     .await?;
+    settle(&mut write, row.journey_id).await?;
     let session = find(&mut write.tx, user_id, id).await?.view(Utc::now());
     write.finish(axum::http::StatusCode::OK, &session).await
 }
@@ -556,6 +576,9 @@ pub async fn delete(
         Begin::New(write) => write,
     };
     let row = find(&mut write.tx, user_id, id).await?;
+    if let Some(ended_at) = row.ended_at {
+        check_unlocked(&mut write, ended_at).await?;
+    }
     if let Some(event) = row.event_id {
         uncredit(&mut write, event).await?;
     }
@@ -568,5 +591,6 @@ pub async fn delete(
     .bind(write.seq)
     .execute(&mut *write.tx)
     .await?;
+    settle(&mut write, row.journey_id).await?;
     write.finish(axum::http::StatusCode::NO_CONTENT, &()).await
 }

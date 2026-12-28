@@ -2,7 +2,7 @@ import type { Journey, User } from "@momentum/shared-types";
 import { Button } from "@momentum/ui";
 import { useMutation } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ArrowRight, ChevronLeft, Pencil, Sun, Target, Timer, Trophy } from "lucide-react";
+import { ArrowRight, ChevronLeft, Pencil, Shield, Sun, Target, Timer } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ConfirmButton, ErrorNote } from "../../components";
@@ -13,7 +13,7 @@ import { JourneyReminder } from "../inbox/JourneyReminder";
 import { Milestones } from "../projects/Milestones";
 import { Tasks } from "../projects/Tasks";
 import { Forecast } from "../reports/Forecast";
-import { IconButton, Streak } from "../ui/bits";
+import { Chip, IconButton, Streak } from "../ui/bits";
 import { Ring } from "../ui/Ring";
 import { Tabs } from "../ui/Tabs";
 import { CoverImage } from "./CoverImage";
@@ -157,7 +157,6 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
   });
 
   const open = journey.status === "active" || journey.status === "paused";
-  const finished = metric.percent === 100 && journey.next_statuses.includes("completed");
   const next = nextStep(journey);
   const percent = typeof metric.percent === "number" ? metric.percent : null;
   const countsLeft =
@@ -170,42 +169,39 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
     </Section>
   );
 
-  const plan = (
+  const tasks = (
     <>
       {metric.method === "milestones" && milestones}
       <Section title="Tasks">
         <Tasks journey={journey} />
       </Section>
       {metric.method !== "milestones" && milestones}
+    </>
+  );
+
+  const plan = (
+    <>
       {journey.schedule && (
         <Section title="Daily plan">
           <p>{describePlan(journey)}</p>
           {journey.streak && <p className="mt-1 text-muted">{describeStreak(journey)}</p>}
         </Section>
       )}
-      {journey.status === "active" && <JourneyReminder journeyId={journey.id} />}
-    </>
-  );
-
-  const activity = (
-    <>
       <Forecast journeyId={journey.id} />
       <LeftOff journey={journey} />
-      <Section title="Activity">
-        <Heatmap journeyId={journey.id} weekStart={weekStart} />
-      </Section>
+      {journey.status === "active" && <JourneyReminder journeyId={journey.id} />}
       {(open || journey.other_metrics.length > 0) && (
         <Section title="Also tracking">
           <OtherMeasures journey={journey} />
         </Section>
       )}
-      {(metric.kinds.length > 0 || journey.other_metrics.length > 0) && (
-        <Section title="History">
-          <History journey={journey} />
-        </Section>
-      )}
     </>
   );
+
+  const history =
+    metric.kinds.length > 0 || journey.other_metrics.length > 0 ? (
+      <History journey={journey} />
+    ) : null;
 
   const about = (
     <>
@@ -279,6 +275,14 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
               {countsLeft && <Tag>{`${formatAmount(metric.remaining ?? "0", metric)} left`}</Tag>}
               {journey.deadline && <Tag>{`Due ${formatDay(journey.deadline)}`}</Tag>}
               {journey.streak && journey.streak.current > 0 && <Streak {...journey.streak} />}
+              {journey.streak && journey.streak.freezes > 0 && (
+                <Chip
+                  icon={Shield}
+                  value={journey.streak.freezes}
+                  label={`${plural(journey.streak.freezes, "streak freeze")} held`}
+                  className="text-primary"
+                />
+              )}
               {journey.nearly_done && <Tag>Nearly there</Tag>}
             </div>
           </div>
@@ -317,25 +321,19 @@ function Detail({ journey, weekStart }: { journey: Journey; weekStart: number })
             <span className="select-text">{next}</span>
           </p>
         )}
-        {finished && (
-          <div className="rise flex flex-wrap items-center gap-3 rounded-card bg-sunken p-3">
-            <Trophy className="size-5 text-warning" />
-            <p className="flex-1 font-medium">Target reached</p>
-            <Button disabled={move.isPending} onClick={() => move.mutate("completed")}>
-              Mark completed
-            </Button>
-          </div>
-        )}
-        {journey.status !== "archived" && metric.kinds.length > 0 && (
-          <LogForm journey={journey} metric={metric} />
-        )}
+        {open && metric.kinds.length > 0 && <LogForm journey={journey} metric={metric} />}
       </header>
+
+      <Section title="Activity">
+        <Heatmap journeyId={journey.id} weekStart={weekStart} />
+      </Section>
 
       <Tabs
         label={`${journey.name} sections`}
         tabs={[
+          ...(history ? [{ name: "History", content: history }] : []),
+          { name: "Tasks", content: tasks },
           { name: "Plan", content: plan },
-          { name: "Activity", content: activity },
           { name: "Manage", content: about },
         ]}
       />

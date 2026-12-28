@@ -15,7 +15,6 @@ const user = {
   working_days: 31,
   active_limit: 5,
   theme: "system",
-  freezes_per_month: 2,
   gamification: true,
   onboarded_at: "2026-12-28T00:00:00Z",
 };
@@ -41,10 +40,30 @@ const progression = {
   ],
   records: [{ label: "Longest day streak", value: "12 days", detail: null }],
   history: [{ id: "x1", title: "Rust: daily minimum", amount: 10, local_date: "2026-12-28" }],
-  rewards: [
-    { id: "r1", title: "Headphones", cost: 300, claimed_at: null, revision: 1 },
-    { id: "r2", title: "A trip", cost: 9000, claimed_at: null, revision: 1 },
+  daily_limit: 100,
+  shop: [
+    {
+      code: "streak_freeze",
+      title: "Streak freeze",
+      description: "Forgives a day.",
+      price: 200,
+      held: 1,
+    },
+    {
+      code: "extra_break",
+      title: "Extra break",
+      description: "A second break in a month.",
+      price: 2000,
+      held: 0,
+    },
   ],
+  freezes: {
+    day: 1,
+    toward_day: 4,
+    day_every: 10,
+    streak_every: 3,
+    journeys: [{ journey_id: "j1", name: "Rust", held: 2, toward: 1 }],
+  },
 };
 
 const reply = (body: unknown, status = 200) => ({
@@ -64,7 +83,7 @@ async function open() {
     const { request } = payload as { request: { method: string; path: string } };
     if (request.method !== "GET") {
       writes.push({ method: request.method, path: request.path });
-      return reply(progression.rewards[0]);
+      return reply(null, 204);
     }
     if (request.path === "/api/v1/progression") return reply(progression);
     if (request.path === "/api/v1/focus-sessions/current") return reply({ session: null });
@@ -88,17 +107,24 @@ describe("achievements", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("shows the level, badges and what can be afforded", async () => {
-    const { actor, writes } = await open();
+  it("shows the level and badges", async () => {
+    await open();
     expect(await screen.findByText("Level 3", { selector: "span.text-2xl" })).toBeTruthy();
     expect(screen.getByText("250 XP to level 4")).toBeTruthy();
     expect(screen.getByText("12 of 30")).toBeTruthy();
-    await actor.click(screen.getByRole("tab", { name: "Rewards" }));
-    const [cheap, dear] = screen.getAllByRole("button", { name: "Claim" });
-    expect(dear?.hasAttribute("disabled")).toBe(true);
-    await actor.click(cheap as HTMLElement);
+  });
+
+  it("sells what can be afforded, after asking", async () => {
+    const { actor, writes } = await open();
+    await actor.click(await screen.findByRole("link", { name: "Shop" }));
+    expect(await screen.findByText("2 freezes · 1/3 days")).toBeTruthy();
+    const dear = screen.getByRole("button", { name: "Buy Extra break for 2000 XP" });
+    expect(dear.hasAttribute("disabled")).toBe(true);
+    await actor.click(screen.getByRole("button", { name: "Buy Streak freeze for 200 XP" }));
+    expect(writes).toEqual([]);
+    await actor.click(screen.getByRole("button", { name: "Spend 200 XP" }));
     await waitFor(() =>
-      expect(writes).toContainEqual({ method: "POST", path: "/api/v1/rewards/r1/claim" }),
+      expect(writes).toContainEqual({ method: "POST", path: "/api/v1/purchases" }),
     );
   });
 

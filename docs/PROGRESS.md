@@ -15,6 +15,33 @@
 | M10 Native desktop and redesign | built on the Mac; not yet deployed |
 | M11 – M12 | not started |
 
+## Changes after M10 (2026-12-28)
+
+**1. Implemented.** Several tasks while creating a journey. A journey completes itself when it reaches its target, and never shows more than the target. Freeze medals: one for a journey every 3 days in a row, one for a whole day every 10. A limit of 100 XP a day and a shop of four power-ups in place of your own rewards. One break of up to 4 days a month, extendable from the shop. A slider for logging time. A journey's page now starts with the heatmap, with History (a timeline), Tasks, Plan and Manage below. Only today and yesterday can change. An icon choice for ideas.
+
+**2. Files.** Migration `0009_shop_breaks.sql`; `crates/domain/src/{streaks,xp,shop,breaks,progress}.rs`; server services for progress, judging, days off and progression; `features/journeys/`, `features/progress/ShopPage.tsx`, `features/ui/DurationSlider.tsx`, `features/daily/DaysOff.tsx`.
+
+**3. Decisions.** [DECISIONS.md](DECISIONS.md), section 16.
+
+**4. How it works.** [CALCULATIONS.md](CALCULATIONS.md), sections 2, 3, 5 and 9.
+
+**5. Run locally.** [README](../README.md), unchanged. The server must be updated together with the app.
+
+**6. Manual tests to try.** Create a journey with three tasks and tick them all. Drag the time slider. Log for yesterday and remove it. Book five days off (refused). Buy a streak freeze.
+
+**7. Automated results.** 180 Rust tests and 46 UI tests pass on the Mac.
+
+**8. Limitations.**
+
+- Upgrading trims points to 100 a day, drops your own rewards, and completes journeys already at their target.
+- Pausing a journey or moving a session still avoids a miss without a freeze.
+- Buying and booking days off need the server.
+- Nothing seen running on Windows; CI only builds and tests it.
+
+**9. Concepts.** [LEARNING.md](LEARNING.md), "Learned after M10".
+
+**10. Next.** M11: cross-platform verification, on a real Windows laptop too.
+
 ## M10 report (2026-12-28)
 
 **1. Implemented.** A new look on every screen: emerald theme with three other palettes, icon sidebar, progress rings, cards, tabs, switches and much less text. Search and quick add (⌘/Ctrl K), a macOS menu bar, tray items, remembered window size and place, close-to-tray and start-at-login choices, an optional global shortcut, `momentum://` links, and an overlaid title bar on macOS.

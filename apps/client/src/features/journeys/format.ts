@@ -20,8 +20,15 @@ export function formatAmount(value: string, metric: Unit): string {
   return `${value} ${unit}`;
 }
 
-/** How much of a day's target is done: "30 m of 1 h", "1 of 3 videos". */
+/**
+ * How much of a day's target is done: "30 m of 1 h", "1 of 3 videos". Past the
+ * target it reads "3 tasks, goal 2", which "3 of 2" would not.
+ */
 export function formatDone(done: string, target: string, metric: Unit): string {
+  if (Number(done) > Number(target) && Number(target) > 0) {
+    const goal = formatAmount(target, metric).replace(/ \D+$/, "");
+    return `${formatAmount(done, metric)}, goal ${metric.method === "time" ? formatAmount(target, metric) : goal}`;
+  }
   const repeatsUnit = metric.method === "time" || metric.method === "percentage";
   return `${repeatsUnit ? formatAmount(done, metric) : done} of ${formatAmount(target, metric)}`;
 }

@@ -1,4 +1,4 @@
-//! Points, levels, achievements and personal rewards. What should have been
+//! Points, levels, achievements and the shop. What should have been
 //! awarded is worked out from the records; the difference from the ledger is
 //! appended. The rules are in `momentum_domain`.
 
@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use axum::http::StatusCode;
 use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Tz;
-use momentum_domain::{achievements, xp};
+use momentum_domain::{achievements, shop::Item, streaks, xp};
 use serde::Serialize;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
@@ -15,7 +15,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::{
-    db::projects as store,
+    db::{days, projects as store},
     error::ApiError,
     extract::Operation,
     services::{
@@ -51,13 +51,36 @@ pub struct XpRow {
     pub local_date: NaiveDate,
 }
 
-#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
-pub struct Reward {
-    pub id: Uuid,
+/// Something the shop sells.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ShopItem {
+    /// `streak_freeze`, `day_freeze`, `longer_break` or `extra_break`.
+    pub code: String,
     pub title: String,
-    pub cost: i32,
-    pub claimed_at: Option<DateTime<Utc>>,
-    pub revision: i64,
+    pub description: String,
+    pub price: i64,
+    /// Bought and not yet used.
+    pub held: u32,
+}
+
+/// One journey's earned streak freezes.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct JourneyFreezes {
+    pub journey_id: Uuid,
+    pub name: String,
+    pub held: u32,
+    /// Days in a row towards the next one.
+    pub toward: u32,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Freezes {
+    /// Day freezes held, earned and bought.
+    pub day: u32,
+    pub toward_day: u32,
+    pub day_every: u32,
+    pub streak_every: u32,
+    pub journeys: Vec<JourneyFreezes>,
 }
 
 /// Something earned that has not been celebrated yet.
@@ -77,14 +100,17 @@ pub struct Progression {
     pub xp_into_level: i64,
     pub xp_for_level: i64,
     pub today_xp: i64,
-    /// Points not yet spent on rewards.
+    /// Points not yet spent in the shop.
     pub balance: i64,
+    /// The most one day can earn.
+    pub daily_limit: i64,
+    pub shop: Vec<ShopItem>,
+    pub freezes: Freezes,
     pub news: Vec<News>,
     pub achievements: Vec<AchievementView>,
     pub records: Vec<Record>,
     /// Newest first, at most 60.
     pub history: Vec<XpRow>,
-    pub rewards: Vec<Reward>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -111,8 +137,7 @@ async fn should_have(
             week_start,
         ));
         if let Some(at) = journey.row.completed_at {
-            let size = xp::Size::from_name(&journey.row.size).unwrap_or(xp::Size::Book);
-            awards.push(xp::completion(&id, &journey.row.name, size, day(at)));
+            awards.push(xp::completion(&id, &journey.row.name, day(at)));
         }
     }
     let names: HashMap<Uuid, &str> = judgement
@@ -153,7 +178,10 @@ async fn should_have(
     awards.extend(xp::journal(
         &entries.iter().map(|e| e.local_date).collect::<Vec<_>>(),
     ));
-    Ok(awards.into_iter().map(|a| (a.key.clone(), a)).collect())
+    Ok(xp::limited(awards)
+        .into_iter()
+        .map(|a| (a.key.clone(), a))
+        .collect())
 }
 
 /// Appends whatever makes the ledger match the awards. Running it twice adds
@@ -163,7 +191,7 @@ async fn settle(
     user_id: Uuid,
     should: &BTreeMap<String, xp::Award>,
 ) -> Result<(), ApiError> {
-    let recorded: Vec<(String, i64, String, NaiveDate)> = sqlx::query_as(
+    let recorded: Vec<(String, i64, Option<String>, NaiveDate)> = sqlx::query_as(
         "SELECT source_key, SUM(amount)::bigint,
                 (array_agg(title ORDER BY created_at) FILTER (WHERE amount > 0))[1],
                 MAX(local_date)
@@ -177,7 +205,11 @@ async fn settle(
     for (key, sum, title, date) in &recorded {
         seen.insert(key.as_str(), *sum);
         if !should.contains_key(key) && *sum != 0 {
-            changes.push((key, -sum, format!("Taken back: {title}"), *date));
+            let title = title.as_ref().map_or_else(
+                || "Daily limit lifted".into(),
+                |t| format!("Taken back: {t}"),
+            );
+            changes.push((key, -sum, title, *date));
         }
     }
     for (key, award) in should {
@@ -213,8 +245,7 @@ async fn total(db: &mut PgConnection, user_id: Uuid) -> Result<i64, ApiError> {
 
 async fn balance(db: &mut PgConnection, user_id: Uuid) -> Result<i64, ApiError> {
     let spent: i64 = sqlx::query_scalar(
-        "SELECT COALESCE(SUM(cost), 0)::bigint FROM rewards
-         WHERE user_id = $1 AND claimed_at IS NOT NULL",
+        "SELECT COALESCE(SUM(cost), 0)::bigint FROM purchases WHERE user_id = $1",
     )
     .bind(user_id)
     .fetch_one(&mut *db)
@@ -228,7 +259,7 @@ async fn facts(
     judgement: &Judgement,
     level: u32,
 ) -> Result<achievements::Facts, ApiError> {
-    let overall = judgement.overall();
+    let overall = judgement.overall.clone();
     let (focus_seconds, journal_entries): (i64, i64) = sqlx::query_as(
         "SELECT (SELECT COALESCE(SUM(duration_s), 0) FROM focus_sessions
                   WHERE user_id = $1 AND deleted_at IS NULL)::bigint,
@@ -256,7 +287,7 @@ async fn facts(
         .journeys
         .iter()
         .filter_map(|j| j.streak)
-        .filter(|s| s.unit == momentum_domain::streaks::Unit::Days)
+        .filter(|s| s.unit == streaks::Unit::Days)
         .map(|s| s.streak.best)
         .max()
         .unwrap_or(0);
@@ -317,7 +348,7 @@ async fn records(
         });
     };
     let days = |n: u32| format!("{n} {}", if n == 1 { "day" } else { "days" });
-    let overall = judgement.overall();
+    let overall = judgement.overall.clone();
     if overall.global.best > 0 {
         add("Longest day streak", days(overall.global.best), None);
     }
@@ -332,7 +363,7 @@ async fn records(
         .journeys
         .iter()
         .filter_map(|j| Some((j.streak?, &j.row.name)))
-        .filter(|(s, _)| s.unit == momentum_domain::streaks::Unit::Days && s.streak.best > 0)
+        .filter(|(s, _)| s.unit == streaks::Unit::Days && s.streak.best > 0)
         .max_by_key(|(s, _)| s.streak.best);
     if let Some((streak, name)) = journey {
         add(
@@ -433,9 +464,10 @@ async fn news(db: &mut PgConnection, user_id: Uuid, xp_total: i64) -> Result<Vec
     .bind(since)
     .fetch_all(&mut *db)
     .await?;
-    news.extend(big.into_iter().map(|(title, amount)| News {
+    // What counts may be less than the award, because of the daily limit.
+    news.extend(big.into_iter().map(|(title, _)| News {
         title,
-        detail: format!("+{amount} XP"),
+        detail: format!("A day counts up to {} XP.", xp::DAILY_LIMIT),
     }));
     Ok(news)
 }
@@ -504,14 +536,8 @@ pub async fn show(pool: &PgPool, user_id: Uuid) -> Result<Progression, ApiError>
     .bind(user_id)
     .fetch_all(&mut *tx)
     .await?;
-    let rewards = sqlx::query_as(
-        "SELECT id, title, cost, claimed_at, revision FROM rewards
-         WHERE user_id = $1 AND deleted_at IS NULL
-         ORDER BY claimed_at DESC NULLS FIRST, cost, created_at",
-    )
-    .bind(user_id)
-    .fetch_all(&mut *tx)
-    .await?;
+    let shop = shop(&mut tx, user_id, &judgement).await?;
+    let freezes = freezes(&judgement);
     let records = records(&mut tx, user_id, &judgement).await?;
     let balance = balance(&mut tx, user_id).await?;
     tx.commit().await?;
@@ -524,6 +550,9 @@ pub async fn show(pool: &PgPool, user_id: Uuid) -> Result<Progression, ApiError>
         xp_for_level: level.span,
         today_xp,
         balance,
+        daily_limit: xp::DAILY_LIMIT,
+        shop,
+        freezes,
         news,
         achievements: all
             .iter()
@@ -538,7 +567,6 @@ pub async fn show(pool: &PgPool, user_id: Uuid) -> Result<Progression, ApiError>
             .collect(),
         records,
         history,
-        rewards,
     })
 }
 
@@ -552,96 +580,80 @@ pub async fn seen(pool: &PgPool, user_id: Uuid) -> Result<(), ApiError> {
     Ok(())
 }
 
-async fn reward(db: &mut PgConnection, user_id: Uuid, id: Uuid) -> Result<Reward, ApiError> {
-    sqlx::query_as(
-        "SELECT id, title, cost, claimed_at, revision FROM rewards
-         WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL",
-    )
-    .bind(user_id)
-    .bind(id)
-    .fetch_optional(db)
-    .await?
-    .ok_or(ApiError::NotFound)
+async fn shop(
+    db: &mut PgConnection,
+    user_id: Uuid,
+    judgement: &Judgement,
+) -> Result<Vec<ShopItem>, ApiError> {
+    let breaks = days::held(&mut *db, user_id).await?;
+    let overall = judgement.overall.clone();
+    Ok(Item::ALL
+        .into_iter()
+        .map(|item| ShopItem {
+            code: item.code().into(),
+            title: item.title().into(),
+            description: item.description().into(),
+            price: item.price(),
+            held: match item {
+                Item::StreakFreeze => overall.bought_streak_freezes,
+                Item::DayFreeze => overall.day_freezes,
+                Item::LongerBreak => breaks.longer,
+                Item::ExtraBreak => breaks.extra,
+            },
+        })
+        .collect())
 }
 
-pub async fn add_reward(
+fn freezes(judgement: &Judgement) -> Freezes {
+    let overall = judgement.overall.clone();
+    Freezes {
+        day: overall.day_freezes,
+        toward_day: overall.toward_day_freeze,
+        day_every: streaks::DAY_FREEZE_AFTER,
+        streak_every: streaks::STREAK_FREEZE_AFTER,
+        journeys: judgement
+            .journeys
+            .iter()
+            .filter(|j| j.row.status == "active")
+            .filter_map(|j| {
+                let streak = j.streak.filter(|s| s.unit == streaks::Unit::Days)?;
+                Some(JourneyFreezes {
+                    journey_id: j.row.id,
+                    name: j.row.name.clone(),
+                    held: streak.freezes,
+                    toward: streak.toward_freeze,
+                })
+            })
+            .collect(),
+    }
+}
+
+/// Buys one item. The balance is worked out afresh first.
+pub async fn buy(
     pool: &PgPool,
     user_id: Uuid,
     op: &Operation,
-    title: String,
-    cost: i32,
+    item: Item,
 ) -> Result<Saved, ApiError> {
     let mut write = match Write::begin(pool, user_id, op).await? {
         Begin::Repeat(saved) => return Ok(saved),
         Begin::New(write) => write,
     };
-    let id = Uuid::now_v7();
+    refresh(&mut write.tx, user_id).await?;
+    if balance(&mut write.tx, user_id).await? < item.price() {
+        return Err(ApiError::NotEnoughXp);
+    }
+    let today = crate::services::journeys::today(&mut write.tx, user_id).await?;
     sqlx::query(
-        "INSERT INTO rewards (id, user_id, title, cost, change_seq) VALUES ($1, $2, $3, $4, $5)",
+        "INSERT INTO purchases (user_id, item, cost, local_date, change_seq)
+         VALUES ($1, $2, $3, $4, $5)",
     )
-    .bind(id)
     .bind(user_id)
-    .bind(title)
-    .bind(cost)
+    .bind(item.code())
+    .bind(i32::try_from(item.price()).unwrap_or(i32::MAX))
+    .bind(today)
     .bind(write.seq)
     .execute(&mut *write.tx)
     .await?;
-    let saved = reward(&mut write.tx, user_id, id).await?;
-    write.finish(StatusCode::CREATED, &saved).await
-}
-
-pub async fn claim_reward(
-    pool: &PgPool,
-    user_id: Uuid,
-    op: &Operation,
-    id: Uuid,
-) -> Result<Saved, ApiError> {
-    let mut write = match Write::begin(pool, user_id, op).await? {
-        Begin::Repeat(saved) => return Ok(saved),
-        Begin::New(write) => write,
-    };
-    let current = reward(&mut write.tx, user_id, id).await?;
-    if current.claimed_at.is_none() {
-        refresh(&mut write.tx, user_id).await?;
-        if balance(&mut write.tx, user_id).await? < i64::from(current.cost) {
-            return Err(ApiError::NotEnoughXp);
-        }
-        sqlx::query(
-            "UPDATE rewards SET claimed_at = now(), revision = revision + 1, change_seq = $3
-             WHERE user_id = $1 AND id = $2",
-        )
-        .bind(user_id)
-        .bind(id)
-        .bind(write.seq)
-        .execute(&mut *write.tx)
-        .await?;
-    }
-    let saved = reward(&mut write.tx, user_id, id).await?;
-    write.finish(StatusCode::OK, &saved).await
-}
-
-pub async fn delete_reward(
-    pool: &PgPool,
-    user_id: Uuid,
-    op: &Operation,
-    id: Uuid,
-) -> Result<Saved, ApiError> {
-    let mut write = match Write::begin(pool, user_id, op).await? {
-        Begin::Repeat(saved) => return Ok(saved),
-        Begin::New(write) => write,
-    };
-    // A claimed reward is history, and its price stays spent.
-    let changed = sqlx::query(
-        "UPDATE rewards SET deleted_at = now(), revision = revision + 1, change_seq = $3
-         WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL AND claimed_at IS NULL",
-    )
-    .bind(user_id)
-    .bind(id)
-    .bind(write.seq)
-    .execute(&mut *write.tx)
-    .await?;
-    if changed.rows_affected() == 0 {
-        return Err(ApiError::NotFound);
-    }
     write.finish(StatusCode::NO_CONTENT, &json!(null)).await
 }

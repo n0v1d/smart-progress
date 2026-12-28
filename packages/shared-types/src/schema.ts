@@ -895,6 +895,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["buy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reminders": {
         parameters: {
             query?: never;
@@ -921,54 +937,6 @@ export interface paths {
         get: operations["show_report"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/rewards": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["add_reward"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/rewards/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["delete_reward"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/rewards/{id}/claim": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["claim_reward"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1104,6 +1072,19 @@ export interface components {
             /** Format: date-time */
             unlocked_at?: string | null;
         };
+        /** @description What can still be booked as days off. */
+        Allowance: {
+            /**
+             * Format: int32
+             * @description Breaks that can still start this month, bought ones included.
+             */
+            breaks_left: number;
+            /**
+             * Format: int32
+             * @description The longest a break can be now.
+             */
+            most_days: number;
+        };
         Attachment: {
             /** Format: uuid */
             id: string;
@@ -1187,12 +1168,12 @@ export interface components {
             continue_journey?: components["schemas"]["Journey"] | null;
             /** Format: date */
             date: string;
-            deadlines: components["schemas"]["Deadline"][];
             /**
              * Format: int32
-             * @description Freezes the global streak has left this month.
+             * @description Day freezes held, and days in a row towards the next.
              */
-            freezes_left: number;
+            day_freezes: number;
+            deadlines: components["schemas"]["Deadline"][];
             global_streak: components["schemas"]["Streak"];
             /** Format: int32 */
             met_min: number;
@@ -1203,6 +1184,8 @@ export interface components {
             perfect_streak: components["schemas"]["Streak"];
             /** Format: int32 */
             planned: number;
+            /** Format: int32 */
+            toward_day_freeze: number;
             week: components["schemas"]["WeekStats"];
             weekly_streak: components["schemas"]["Streak"];
         };
@@ -1389,6 +1372,20 @@ export interface components {
             task_id?: string | null;
             task_title?: string | null;
         };
+        Freezes: {
+            /**
+             * Format: int32
+             * @description Day freezes held, earned and bought.
+             */
+            day: number;
+            /** Format: int32 */
+            day_every: number;
+            journeys: components["schemas"]["JourneyFreezes"][];
+            /** Format: int32 */
+            streak_every: number;
+            /** Format: int32 */
+            toward_day: number;
+        };
         Health: {
             status: string;
         };
@@ -1545,8 +1542,6 @@ export interface components {
             /** Format: int64 */
             revision: number;
             schedule?: components["schemas"]["Schedule"] | null;
-            /** @description `book`, `course` or `project`: what finishing it is worth. */
-            size: string;
             /** Format: date */
             start_date: string;
             /** @description `idea`, `planned`, `active`, `paused`, `completed`, `archived` or `discontinued`. */
@@ -1575,6 +1570,19 @@ export interface components {
             unit_label: string;
             weekly: boolean;
         };
+        /** @description One journey's earned streak freezes. */
+        JourneyFreezes: {
+            /** Format: int32 */
+            held: number;
+            /** Format: uuid */
+            journey_id: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Days in a row towards the next one.
+             */
+            toward: number;
+        };
         /** @description Everything about a journey that can be edited. An update replaces all of it. */
         JourneyInput: {
             accent: string;
@@ -1591,8 +1599,6 @@ export interface components {
             next_action?: string;
             priority: string;
             schedule?: components["schemas"]["ScheduleInput"] | null;
-            /** @description `book`, `course` or `project`. */
-            size?: string | null;
             /**
              * Format: date
              * @description Today, when left out of a new journey.
@@ -1601,6 +1607,8 @@ export interface components {
             /** @description Progress already made before adding the journey. */
             start_value: string;
             target_value?: string | null;
+            /** @description Only when a journey measured by tasks is created: what there is to do. */
+            tasks?: string[];
             unit_label: string;
         };
         JourneyLink: {
@@ -1730,8 +1738,6 @@ export interface components {
             name: string;
         };
         NewDaysOff: {
-            /** @description Required when `from` has passed. */
-            edit_history?: boolean;
             /** Format: date */
             from: string;
             /**
@@ -1769,14 +1775,9 @@ export interface components {
             /**
              * Format: date
              * @description Instead of `occurred_at`: the day the work was done, for something
-             *     logged late. Only for `add`, up to a year back.
+             *     logged late. Only for `add`, and only yesterday.
              */
             on?: string | null;
-            /**
-             * Format: uuid
-             * @description Set when editing history: the entry to replace.
-             */
-            replaces_id?: string | null;
         };
         NewJourney: {
             details: components["schemas"]["JourneyInput"];
@@ -1791,13 +1792,9 @@ export interface components {
             target_value?: string | null;
             unit_label: string;
         };
-        NewReward: {
-            /**
-             * Format: int32
-             * @description Its price in points.
-             */
-            cost: number;
-            title: string;
+        NewPurchase: {
+            /** @description `streak_freeze`, `day_freeze`, `longer_break` or `extra_break`. */
+            item: string;
         };
         NewTask: {
             /** @description Finished before it was tracked: it counts, but not as work done today. */
@@ -1869,18 +1866,24 @@ export interface components {
             achievements: components["schemas"]["AchievementView"][];
             /**
              * Format: int64
-             * @description Points not yet spent on rewards.
+             * @description Points not yet spent in the shop.
              */
             balance: number;
+            /**
+             * Format: int64
+             * @description The most one day can earn.
+             */
+            daily_limit: number;
             /** @description Off hides all of this; points are still counted. */
             enabled: boolean;
+            freezes: components["schemas"]["Freezes"];
             /** @description Newest first, at most 60. */
             history: components["schemas"]["XpRow"][];
             /** Format: int32 */
             level: number;
             news: components["schemas"]["News"][];
             records: components["schemas"]["Record"][];
-            rewards: components["schemas"]["Reward"][];
+            shop: components["schemas"]["ShopItem"][];
             /** Format: int64 */
             today_xp: number;
             /** Format: int64 */
@@ -1994,17 +1997,6 @@ export interface components {
             /** Format: date */
             to: string;
         };
-        Reward: {
-            /** Format: date-time */
-            claimed_at?: string | null;
-            /** Format: int32 */
-            cost: number;
-            /** Format: uuid */
-            id: string;
-            /** Format: int64 */
-            revision: number;
-            title: string;
-        };
         Schedule: {
             full_target: string;
             min_target: string;
@@ -2038,6 +2030,20 @@ export interface components {
             /** Format: int64 */
             minutes: number;
             name: string;
+        };
+        /** @description Something the shop sells. */
+        ShopItem: {
+            /** @description `streak_freeze`, `day_freeze`, `longer_break` or `extra_break`. */
+            code: string;
+            description: string;
+            /**
+             * Format: int32
+             * @description Bought and not yet used.
+             */
+            held: number;
+            /** Format: int64 */
+            price: number;
+            title: string;
         };
         Shown: {
             ids: string[];
@@ -2088,6 +2094,14 @@ export interface components {
             best: number;
             /** Format: int32 */
             current: number;
+            /**
+             * Format: int32
+             * @description Earned streak freezes held, and days in a row towards the next. Always
+             *     0 for a times-per-week plan.
+             */
+            freezes: number;
+            /** Format: int32 */
+            toward_freeze: number;
             /** @description `days` or `weeks`. */
             unit: string;
         };
@@ -2210,6 +2224,7 @@ export interface components {
             journey: components["schemas"]["Journey"];
         };
         TodayView: {
+            allowance: components["schemas"]["Allowance"];
             /**
              * Format: int32
              * @description How much of today's plan is done, in percent. Empty with nothing planned.
@@ -2219,6 +2234,11 @@ export interface components {
             completion_min?: number | null;
             /** Format: date */
             date: string;
+            /**
+             * Format: int32
+             * @description Day freezes held, and days in a row towards the next.
+             */
+            day_freezes: number;
             /** @description Set when today is off for every journey. */
             day_off?: string | null;
             global_streak: components["schemas"]["Streak"];
@@ -2234,6 +2254,8 @@ export interface components {
              * @description The journey to begin with.
              */
             start_here?: string | null;
+            /** Format: int32 */
+            toward_day_freeze: number;
             /** @description Days off from today onwards. */
             upcoming: components["schemas"]["DayOff"][];
         };
@@ -2294,11 +2316,6 @@ export interface components {
             /** Format: int32 */
             active_limit?: number | null;
             display_name?: string | null;
-            /**
-             * Format: int32
-             * @description 0 to 10.
-             */
-            freezes_per_month?: number | null;
             gamification?: boolean | null;
             /** @description Send `true` when the preferences step of onboarding is finished. */
             onboarding_complete?: boolean | null;
@@ -2324,11 +2341,6 @@ export interface components {
             active_limit: number;
             display_name: string;
             email: string;
-            /**
-             * Format: int32
-             * @description Missed days each streak forgives in a month.
-             */
-            freezes_per_month: number;
             /** @description Whether points, levels and achievements are shown. */
             gamification: boolean;
             /** Format: uuid */
@@ -4509,6 +4521,45 @@ export interface operations {
             };
         };
     };
+    buy: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPurchase"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     show_reminders: {
         parameters: {
             query?: never;
@@ -4582,99 +4633,6 @@ export interface operations {
                 };
             };
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    add_reward: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewReward"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Reward"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    delete_reward: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    claim_reward: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Reward"];
-                };
-            };
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -40,7 +40,6 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
       workingDays: fromBits(user.working_days),
       activeLimit: String(user.active_limit),
       theme: user.theme as PreferencesForm["theme"],
-      freezesPerMonth: String(user.freezes_per_month),
       gamification: user.gamification,
     },
   });
@@ -54,7 +53,6 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
             working_days: toBits(values.workingDays),
             active_limit: values.activeLimit,
             theme: values.theme,
-            freezes_per_month: values.freezesPerMonth,
             gamification: values.gamification,
           },
         }),
@@ -132,25 +130,6 @@ export function PreferencesEditor({ user, submitLabel, onSaved }: Props) {
             <span className="text-danger text-xs">{errors.activeLimit.message}</span>
           )}
         </div>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor="freezes" className="font-semibold">
-          Streak freezes a month
-        </label>
-        <Input
-          id="freezes"
-          type="number"
-          min={0}
-          max={10}
-          className="w-28"
-          title="Missed days a streak forgives"
-          aria-invalid={errors.freezesPerMonth !== undefined}
-          {...form.register("freezesPerMonth")}
-        />
-        {errors.freezesPerMonth && (
-          <span className="text-danger text-xs">{errors.freezesPerMonth.message}</span>
-        )}
       </div>
 
       <div className="flex flex-col gap-1">

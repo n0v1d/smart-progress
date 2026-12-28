@@ -5,7 +5,11 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use momentum_server::{
-    AppState, app, config::Config, config::LogFormat, db, openapi_json, services::accounts,
+    AppState, app,
+    config::Config,
+    config::LogFormat,
+    db, openapi_json,
+    services::{accounts, journeys},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -46,6 +50,9 @@ async fn serve() -> Result<()> {
         .run(&pool)
         .await
         .context("database migration failed")?;
+    journeys::complete_reached(&pool)
+        .await
+        .context("could not complete finished journeys")?;
 
     let listener = TcpListener::bind(config.bind_address)
         .await

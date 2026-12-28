@@ -57,8 +57,9 @@ pub struct JourneyInput {
     /// Today, when left out of a new journey.
     pub start_date: Option<NaiveDate>,
     pub deadline: Option<NaiveDate>,
-    /// `book`, `course` or `project`.
-    pub size: Option<String>,
+    /// Only when a journey measured by tasks is created: what there is to do.
+    #[serde(default)]
+    pub tasks: Vec<String>,
     #[serde(default)]
     pub links: Vec<JourneyLink>,
     pub unit_label: String,
@@ -189,10 +190,16 @@ pub(super) fn details(input: JourneyInput) -> Result<Details, ApiError> {
         cover_file_id: input.cover_file_id,
         start_date: input.start_date,
         deadline: input.deadline,
-        size: input
-            .size
-            .map(|size| validate::choice("size", size, &["book", "course", "project"]))
-            .transpose()?,
+        tasks: {
+            if input.tasks.len() > 50 {
+                return Err(ApiError::field("tasks", "Start with 50 tasks at most."));
+            }
+            input
+                .tasks
+                .iter()
+                .map(|title| validate::text("tasks", title, 1, 200, "Name the task."))
+                .collect::<Result<_, _>>()?
+        },
         links,
         measure: measure(
             &input.unit_label,

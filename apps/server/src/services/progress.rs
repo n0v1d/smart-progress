@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use axum::http::StatusCode;
-use chrono::{DateTime, Days, NaiveDate, Utc};
+use chrono::{DateTime, Days, NaiveDate, TimeDelta, Utc};
 use momentum_domain::{
     events::{self, Kind},
     tracking::Method,
@@ -65,8 +65,6 @@ pub struct Entry {
     pub note: String,
     /// The metric revision the user was looking at. Needed for `set` and `correct`.
     pub base_revision: Option<i64>,
-    /// Editing history: the entry this one takes the place of.
-    pub replaces_id: Option<Uuid>,
 }
 
 fn kind_name(kind: Kind) -> &'static str {
@@ -146,21 +144,6 @@ pub async fn record(
         return Err(ApiError::StaleRevision);
     }
 
-    let replaced = match entry.replaces_id {
-        Some(id) => {
-            let old = log::get(&mut write.tx, user_id, id)
-                .await?
-                .filter(|old| old.metric_id == metric.id)
-                .ok_or(ApiError::NotFound)?;
-            if old.voided_at.is_some() {
-                return Err(ApiError::StaleRevision);
-            }
-            log::void(&mut write.tx, user_id, id, "edit", write.seq).await?;
-            Some(old)
-        }
-        None => None,
-    };
-
     let now = Utc::now();
     let user = users::get(&mut *write.tx, user_id).await?;
     let zone = journey_rules::timezone(&user.timezone)?;
@@ -168,11 +151,14 @@ pub async fn record(
         Some(day) => late_time(day, entry.kind, now, zone)?,
         None => None,
     };
-    let occurred_at = entry
+    // A device that was offline says when the work was done.
+    if entry
         .occurred_at
-        .or(logged_late)
-        .or(replaced.map(|old| old.occurred_at))
-        .unwrap_or(now);
+        .is_some_and(|at| at < now - TimeDelta::days(OFFLINE_DAYS))
+    {
+        return Err(ApiError::field("occurred_at", "That was too long ago."));
+    }
+    let occurred_at = entry.occurred_at.or(logged_late).unwrap_or(now);
     if events::too_far_ahead(occurred_at, now) {
         return Err(ApiError::field(
             "occurred_at",
@@ -183,8 +169,8 @@ pub async fn record(
 
     let inserted = sqlx::query(
         "INSERT INTO progress_events (id, user_id, journey_id, metric_id, kind, amount,
-             occurred_at, local_date, timezone, note, replaces_id, change_seq)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+             occurred_at, local_date, timezone, note, change_seq)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          ON CONFLICT (id) DO NOTHING",
     )
     .bind(entry.id)
@@ -197,7 +183,6 @@ pub async fn record(
     .bind(local_date)
     .bind(&user.timezone)
     .bind(&entry.note)
-    .bind(entry.replaces_id)
     .bind(write.seq)
     .execute(&mut *write.tx)
     .await?;
@@ -205,6 +190,7 @@ pub async fn record(
         return Err(ApiError::field("id", "That entry already exists."));
     }
     bump(&mut write, metric.id).await?;
+    journey_rules::settle_completion(&mut write, metric.journey_id).await?;
 
     let event = replay(&mut write.tx, user_id, metric.journey_id)
         .await?
@@ -267,11 +253,28 @@ pub async fn void(
         .await?
         .ok_or(ApiError::NotFound)?;
     if event.voided_at.is_none() {
+        let today = journey_rules::today(&mut write.tx, user_id).await?;
+        check_recent(event.local_date, today)?;
         log::void(&mut write.tx, user_id, event_id, "undo", write.seq).await?;
         bump(&mut write, event.metric_id).await?;
+        journey_rules::settle_completion(&mut write, event.journey_id).await?;
     }
     let journey = journey_rules::one(&mut write.tx, user_id, event.journey_id).await?;
     write.finish(StatusCode::OK, &journey).await
+}
+
+/// How old a change an offline device may still send.
+const OFFLINE_DAYS: i64 = 7;
+
+/// Only today and yesterday can be changed; older days are locked.
+pub(crate) fn check_recent(date: NaiveDate, today: NaiveDate) -> Result<(), ApiError> {
+    if date < today - Days::new(1) {
+        return Err(ApiError::field(
+            "date",
+            "Only today and yesterday can be changed.",
+        ));
+    }
+    Ok(())
 }
 
 /// The moment to file work done on an earlier day under: noon there. `None` for
@@ -286,8 +289,8 @@ fn late_time(
     if day == today {
         return Ok(None);
     }
-    if day > today || day < today - Days::new(365) {
-        return Err(ApiError::field("on", "Choose a day in the past year."));
+    if day > today || check_recent(day, today).is_err() {
+        return Err(ApiError::field("on", "Choose today or yesterday."));
     }
     // "Total is now 40" about last week would rewrite everything since.
     if kind != Kind::Add {

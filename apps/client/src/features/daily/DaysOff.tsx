@@ -3,10 +3,11 @@ import { Button, Input, Select } from "@momentum/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarOff, X } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
+import { Link } from "react-router";
 import { ErrorNote } from "../../components";
 import { api, ensureOk } from "../../lib/api";
 import { idempotent, useOperationKey } from "../../lib/operation";
-import { addDays, formatShortDay } from "../journeys/format";
+import { addDays, formatShortDay, plural } from "../journeys/format";
 
 const KINDS: Record<string, string> = {
   rest: "Rest",
@@ -33,7 +34,7 @@ function describe(off: DayOff) {
 }
 
 /** Days off coming up, and a form for planning more. */
-export function DaysOff({ view }: { view: TodayView }) {
+export function DaysOff({ view, shop }: { view: TodayView; shop: boolean }) {
   const changed = useDaysChanged();
   const removeKey = useOperationKey();
   const [open, setOpen] = useState(false);
@@ -89,31 +90,32 @@ export function DaysOff({ view }: { view: TodayView }) {
         </ul>
       </div>
       <ErrorNote error={remove.error} />
-      {open && <DaysOffForm view={view} onDone={() => setOpen(false)} />}
+      {open && <DaysOffForm view={view} shop={shop} onDone={() => setOpen(false)} />}
     </section>
   );
 }
 
-function DaysOffForm({ view, onDone }: { view: TodayView; onDone: () => void }) {
+function DaysOffForm({
+  view,
+  shop,
+  onDone,
+}: {
+  view: TodayView;
+  shop: boolean;
+  onDone: () => void;
+}) {
   const id = useId();
   const [from, setFrom] = useState(view.date);
   const [to, setTo] = useState(view.date);
   const [kind, setKind] = useState("rest");
   const [journey, setJourney] = useState("");
-  const [editHistory, setEditHistory] = useState(false);
   const changed = useDaysChanged();
   const operation = useOperationKey();
-  const past = from < view.date;
+  const { breaks_left, most_days } = view.allowance;
 
   const save = useMutation({
     mutationFn: () => {
-      const body = {
-        from,
-        to,
-        kind,
-        journey_id: journey || null,
-        edit_history: past && editHistory,
-      };
+      const body = { from, to, kind, journey_id: journey || null };
       return ensureOk(
         api.POST("/api/v1/day-exceptions", {
           params: { header: idempotent(operation.keyFor(body)) },
@@ -140,6 +142,19 @@ function DaysOffForm({ view, onDone }: { view: TodayView; onDone: () => void }) 
       className="flex flex-col gap-3 rounded-card border border-border p-3"
       onSubmit={submit}
     >
+      <p className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="rounded-full bg-sunken px-2 py-0.5">
+          {breaks_left > 0
+            ? `${plural(breaks_left, "break")} left this month`
+            : "Break used this month"}
+        </span>
+        <span className="rounded-full bg-sunken px-2 py-0.5">Up to {most_days} days</span>
+        {shop && (
+          <Link to="/insights/shop" className="rounded-control text-primary hover:underline">
+            Get more in the shop
+          </Link>
+        )}
+      </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-from`} className="text-muted text-xs">
@@ -149,7 +164,7 @@ function DaysOffForm({ view, onDone }: { view: TodayView; onDone: () => void }) 
             id={`${id}-from`}
             type="date"
             required
-            min={addDays(view.date, -365)}
+            min={view.date}
             max={addDays(view.date, 365)}
             value={from}
             onChange={(event) => {
@@ -167,6 +182,7 @@ function DaysOffForm({ view, onDone }: { view: TodayView; onDone: () => void }) 
             type="date"
             required
             min={from}
+            max={addDays(from, most_days - 1)}
             value={to}
             onChange={(event) => setTo(event.target.value)}
           />
@@ -199,19 +215,9 @@ function DaysOffForm({ view, onDone }: { view: TodayView; onDone: () => void }) 
           </Select>
         </div>
       </div>
-      {past && (
-        <label className="flex items-center gap-1.5">
-          <input
-            type="checkbox"
-            checked={editHistory}
-            onChange={(event) => setEditHistory(event.target.checked)}
-          />
-          Change days that have already passed. Streaks are worked out again.
-        </label>
-      )}
       <ErrorNote error={save.error} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={save.isPending || (past && !editHistory)}>
+        <Button type="submit" disabled={save.isPending}>
           Save
         </Button>
         <Button variant="secondary" onClick={onDone}>

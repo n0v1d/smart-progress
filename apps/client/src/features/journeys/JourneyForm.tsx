@@ -19,9 +19,11 @@ import { shrinkImage } from "../../lib/image";
 import { idempotent, useOperationKey } from "../../lib/operation";
 import { DAY, PILL, TILE } from "../ui/toggles";
 import { CoverImage } from "./CoverImage";
-import { ACCENTS, accentStyle, ICONS, METHOD_LABELS } from "./catalog";
+import { ACCENTS, accentStyle, METHOD_LABELS } from "./catalog";
 import { hoursToMinutes, minutesToHours } from "./format";
+import { IconPicker } from "./IconPicker";
 import { useCategories, useRefresh } from "./queries";
+import { TaskList } from "./TaskList";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -70,7 +72,6 @@ function startingValues(user: User, journey: Journey | undefined, idea: Idea | u
     accent: journey?.accent ?? idea?.accent ?? "teal",
     startDate: journey?.start_date ?? "",
     deadline: journey?.deadline ?? "",
-    size: (journey?.size ?? "book") as Values["size"],
     links: journey?.links ?? idea?.links ?? [],
   };
 }
@@ -98,7 +99,6 @@ function toInput(values: Values, coverId: string | null): JourneyInput {
     cover_file_id: coverId,
     start_date: values.startDate || null,
     deadline: values.deadline || null,
-    size: values.size,
     links: values.links.filter((link) => link.url !== ""),
     unit_label: unit,
     start_value: asksStart(method) && values.start ? stored(values.start) : "0",
@@ -144,6 +144,8 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
     id: journey?.cover_file_id ?? null,
   });
   const [coverError, setCoverError] = useState<unknown>(null);
+  // What there is to do, for a journey measured by tasks.
+  const [tasks, setTasks] = useState([""]);
 
   const save = useMutation({
     mutationFn: async (values: Values) => {
@@ -167,6 +169,9 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
             body,
           }),
         );
+      }
+      if (values.method === "tasks") {
+        details.tasks = tasks.map((title) => title.trim()).filter(Boolean);
       }
       const body = { method: values.method, status: values.status, details };
       if (idea) {
@@ -270,11 +275,8 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
         </>
       )}
 
-      {(method === "tasks" || method === "milestones") && (
-        <p className="text-muted">
-          {method === "tasks" ? "Add tasks" : "Add milestones"} after creating it.
-        </p>
-      )}
+      {method === "milestones" && <p className="text-muted">Add milestones after creating it.</p>}
+      {method === "tasks" && !journey && <TaskList tasks={tasks} onChange={setTasks} />}
       {asksStart(method) && (
         <div className="grid grid-cols-3 gap-4">
           <Field
@@ -402,37 +404,11 @@ export function JourneyForm({ user, journey, idea, submitLabel, onSaved, seconda
             </Labelled>
             <Field id="start-date" label="Start date" type="date" {...form.register("startDate")} />
             <Field id="deadline" label="Deadline" type="date" {...form.register("deadline")} />
-            {user.gamification && (
-              <Labelled id="size" label="Finishing it is worth">
-                <Select id="size" {...form.register("size")}>
-                  <option value="book">A book · 250 XP</option>
-                  <option value="course">A course · 500 XP</option>
-                  <option value="project">A major project · 1000 XP</option>
-                </Select>
-              </Labelled>
-            )}
           </div>
 
-          <fieldset style={accentStyle(accent)}>
-            <legend className="font-semibold">Icon</legend>
-            <div className="mt-2 flex flex-wrap gap-1">
-              {Object.entries(ICONS).map(([name, Icon]) => (
-                <label
-                  key={name}
-                  className="rounded-control border border-transparent p-2 has-checked:border-border has-checked:bg-sunken has-checked:text-(--accent) has-focus-visible:outline-2 has-focus-visible:outline-primary"
-                >
-                  <input
-                    type="radio"
-                    value={name}
-                    aria-label={name.replace("-", " ")}
-                    className="sr-only"
-                    {...form.register("icon")}
-                  />
-                  <Icon className="size-4.5" />
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <div style={accentStyle(accent)}>
+            <IconPicker input={() => form.register("icon")} />
+          </div>
           <fieldset>
             <legend className="font-semibold">Colour</legend>
             <div className="mt-2 flex flex-wrap gap-2">

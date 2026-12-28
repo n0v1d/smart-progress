@@ -1,17 +1,13 @@
-import type { Progression, Reward } from "@momentum/shared-types";
-import { Button, cn, Input } from "@momentum/ui";
-import { Award, Check, Gift, Lock, Sun, Trophy, X, Zap } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { ErrorNote } from "../../components";
-import { api, dataFrom } from "../../lib/api";
-import { idempotent } from "../../lib/operation";
+import type { Progression } from "@momentum/shared-types";
+import { cn } from "@momentum/ui";
+import { Award, Lock, Sun, Trophy, Zap } from "lucide-react";
 import { Loading } from "../daily/Loading";
-import { formatDay, plural } from "../journeys/format";
-import { Chip, Empty, IconButton } from "../ui/bits";
+import { formatDay } from "../journeys/format";
+import { Chip, Empty } from "../ui/bits";
 import { Ring } from "../ui/Ring";
 import { Tabs } from "../ui/Tabs";
 import { Celebration } from "./Celebration";
-import { useProgression, useRewardChange } from "./queries";
+import { useProgression } from "./queries";
 
 export function AchievementsPage() {
   const progression = useProgression();
@@ -56,7 +52,6 @@ function Overview({ data }: { data: Progression }) {
         label="Achievements sections"
         tabs={[
           { name: "Badges", content: <Badges data={data} /> },
-          { name: "Rewards", content: <Rewards rewards={data.rewards} balance={data.balance} /> },
           { name: "Records", content: <Records data={data} /> },
         ]}
       />
@@ -134,93 +129,5 @@ function Records({ data }: { data: Progression }) {
         </ul>
       )}
     </>
-  );
-}
-
-function Rewards({ rewards, balance }: { rewards: Reward[]; balance: number }) {
-  const [title, setTitle] = useState("");
-  const [cost, setCost] = useState("500");
-  const add = useRewardChange((body: { title: string; cost: number }, key) =>
-    dataFrom(api.POST("/api/v1/rewards", { body, params: { header: idempotent(key) } })),
-  );
-  const claim = useRewardChange((id: string, key) =>
-    dataFrom(
-      api.POST("/api/v1/rewards/{id}/claim", {
-        params: { path: { id }, header: idempotent(key) },
-      }),
-    ),
-  );
-  const remove = useRewardChange((id: string, key) =>
-    dataFrom(
-      api.DELETE("/api/v1/rewards/{id}", { params: { path: { id }, header: idempotent(key) } }),
-    ),
-  );
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    add.mutate({ title, cost: Number(cost) }, { onSuccess: () => setTitle("") });
-  };
-
-  return (
-    <section aria-label="Rewards" className="flex flex-col gap-3">
-      <p className="flex items-center gap-2 font-semibold">
-        <Gift className="size-4 text-primary" />
-        {plural(balance, "point")} to spend
-      </p>
-      <ul className="grid grid-cols-2 gap-3 empty:hidden">
-        {rewards.map((reward) => (
-          <li
-            key={reward.id}
-            className={cn("tile flex items-center gap-3 p-4", reward.claimed_at && "opacity-60")}
-          >
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-semibold">{reward.title}</span>
-              <span className="text-muted text-xs tabular-nums">{reward.cost} XP</span>
-            </span>
-            {reward.claimed_at ? (
-              <Chip icon={Check} value="Claimed" label="Claimed" />
-            ) : (
-              <>
-                <Button
-                  className="rounded-full"
-                  disabled={balance < reward.cost || claim.isPending}
-                  onClick={() => claim.mutate(reward.id)}
-                >
-                  Claim
-                </Button>
-                <IconButton
-                  variant="ghost"
-                  label={`Remove ${reward.title}`}
-                  onClick={() => remove.mutate(reward.id)}
-                >
-                  <X />
-                </IconButton>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={submit} className="flex gap-2">
-        <Input
-          aria-label="Reward"
-          placeholder="A new keyboard"
-          className="min-w-0 flex-1"
-          value={title}
-          maxLength={120}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <Input
-          aria-label="Price in XP"
-          type="number"
-          min={1}
-          className="w-28"
-          value={cost}
-          onChange={(event) => setCost(event.target.value)}
-        />
-        <Button type="submit" disabled={!title.trim() || !Number(cost) || add.isPending}>
-          Add
-        </Button>
-      </form>
-      <ErrorNote error={add.error ?? claim.error ?? remove.error} />
-    </section>
   );
 }

@@ -81,7 +81,7 @@ No downloaded fonts: nothing remote, smaller app, native feel.
 └──────┴──────────────────────────────────────┘
 ```
 
-The rail holds Today, Journeys, Focus, Journal, Insights and Ideas, then search, inbox, settings and the sync state. A name appears beside an icon under the pointer. Insights holds Overview, Analytics, Timeline and Achievements; Settings holds Preferences, This computer, Account, Devices and Server.
+The rail holds Today, Journeys, Focus, Journal, Insights and Ideas, then search, inbox, settings and the sync state. A name appears beside an icon under the pointer. Insights holds Overview, Analytics, Timeline, Shop and Achievements; Settings holds Preferences, This computer, Account, Devices and Server.
 
 Minimum window 900 × 600. Platform differences are tokens and small adapters, not separate pages: on macOS the title bar is overlaid and `--titlebar` leaves room for the traffic lights; Windows keeps its native title bar (snapping, maximise and accessibility work for free).
 
@@ -118,3 +118,8 @@ Every data view designs **loading** (skeleton in the final shape), **empty** (an
 WCAG AA contrast; visible focus ring; everything reachable by keyboard; labels on icon buttons; charts have a text or table alternative; respects system theme, reduced motion and text scaling.
 
 Icons are Lucide, 16 px and 18 px. No emoji as interface icons.
+
+## A journey's page
+
+In order: the header (ring, name, streak, freezes, and the box for logging), the activity heatmap, then tabs: History, Tasks, Plan and Manage. History is a timeline grouped by day. Time is logged by typing or by dragging a dot along a track in steps of five minutes, with the value shown above the dot.
+

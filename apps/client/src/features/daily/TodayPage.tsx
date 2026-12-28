@@ -39,17 +39,21 @@ interface Logged {
   entry: ProgressEntry;
 }
 
-export function TodayPage() {
+export function TodayPage({ shop = false }: { shop?: boolean }) {
   const today = useToday();
   return (
     <>
       <Loading query={today} />
-      {today.data ? <Plan view={today.data} /> : <h1 className="font-semibold text-2xl">Today</h1>}
+      {today.data ? (
+        <Plan view={today.data} shop={shop} />
+      ) : (
+        <h1 className="font-semibold text-2xl">Today</h1>
+      )}
     </>
   );
 }
 
-function Plan({ view }: { view: TodayView }) {
+function Plan({ view, shop }: { view: TodayView; shop: boolean }) {
   const navigate = useNavigate();
   const [minimumDay, setMinimumDay] = useState(() => localStorage.getItem(MINIMUM_KEY));
   const [logged, setLogged] = useState<Logged>();
@@ -157,7 +161,7 @@ function Plan({ view }: { view: TodayView }) {
           ),
       )}
 
-      <DaysOff view={view} />
+      <DaysOff view={view} shop={shop} />
       {logged && <Undo logged={logged} onDone={() => setLogged(undefined)} />}
     </div>
   );

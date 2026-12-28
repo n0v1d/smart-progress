@@ -182,3 +182,21 @@ The required stack is unchanged.
 
 Use Tauri's updater plugin. Releases are built by CI, signed with a private key held only in CI secrets, and listed in a manifest fetched over HTTPS. The app carries the public key and refuses anything not signed by it. The user is asked before installing. Nothing of this is in the app yet.
 
+## 16. Changes asked for after M10
+
+The owner asked for these; the rules are in [CALCULATIONS.md](CALCULATIONS.md).
+
+| Decision | Why |
+| --- | --- |
+| Only today and yesterday can change | A record that can be rewritten later means little. |
+| Offline work still counts for 7 days | It was done at the time; only the sending was late. |
+| Extra entries are kept but never shown past the target | The log stays true; "104 of 100" does not appear. |
+| Reaching the target completes a journey, and undoing it reopens one | Nobody should have to say a finished book is finished. |
+| Freezes are earned in a row, or bought | A free monthly allowance rewarded nothing. |
+| A day is worth at most 100 XP | Otherwise many small tasks buy the whole shop in an afternoon. |
+| Prices are 2, 6, 7 and 20 full days | The smallest is within a week, the largest about three. |
+| A shop of power-ups replaces your own rewards | Points had no real link to money or things. |
+| One break a month, up to 4 days | Days off without a limit make any streak meaningless. |
+
+**Left open:** pausing a journey and moving a session still avoid a miss without a freeze. Limiting them would be a separate decision.
+

@@ -20,8 +20,9 @@ This is the contract for `crates/domain`. Each rule becomes a test. Change this 
 | `set`     | "I am on page 125"             | becomes `amount` | adds `amount − previous value` |
 | `correct` | "My count was wrong, it is 24" | becomes `amount` | none                           |
 
-- **Undo** voids an event. A voided event is ignored in all calculations but kept in history.
-- **Edit history** voids the old event and adds a replacement.
+- **Remove** voids an event. A voided event is ignored in all calculations but kept.
+- **Only today and yesterday can change.** Work can be added for today or yesterday, and only entries of those two days can be removed. Older days are locked, and entries are never edited. The same holds for focus sessions (correct, delete) and for unticking a task.
+- An entry made offline keeps the time it was made, and is accepted up to 7 days later.
 - Events are folded in order of `(occurred_at, server sequence)`.
 - Current value = starting value, then every non-voided event in order.
 - Day credit = sum of that day's credit changes, with a minimum of 0.
@@ -41,8 +42,8 @@ This is the contract for `crates/domain`. Each rule becomes a test. Change this 
 
 - Percentages are clamped to 0–100 and rounded **down** for display, so 99.9% never reads as 100%.
 - Remaining = `max(target − current, 0)`.
-- Current may exceed target (extra pages, extra hours); it is shown, not truncated.
-- Reaching 100% **suggests** completing the journey. You confirm it.
+- Progress is **never shown past the target**: 104 of 100 videos reads 100 of 100. The entries themselves are kept as logged.
+- Reaching 100% **completes the journey** at once, if it is active or paused. If removing an entry, unticking or adding a task takes it below 100% again, a journey completed this way becomes active again. One you completed yourself stays completed.
 
 Worked example (weighted milestones): `0.10×100 + 0.35×75 + 0.40×50 + 0.15×0 = 10 + 26.25 + 20 + 0 = 56.25%`.
 
@@ -112,7 +113,20 @@ The first matching row wins.
 
 ### Streak freezes
 
-A configurable number per calendar month (0 to 10, default 2, no carry-over). Each journey's streak and the global streak has its own allowance. Freezes are applied automatically to missed days in date order, only when there is a streak to protect. Because allocation is derived from history, recalculating gives the same answer every time; changing the number recalculates past months too. Weekly and perfect-day streaks have none.
+A freeze protects a missed day so the streak goes on. There are no free monthly ones: they are **earned** by being consistent, or bought (section 9).
+
+| Freeze | Protects | Earned by | Earned ones held at most |
+|---|---|---|---|
+| Streak freeze | one journey's streak, one day | 3 days met in a row on that journey | 2 per journey |
+| Day freeze | every streak, one whole day | 10 days in a row on the global streak | 2 |
+
+- Used automatically, only on a missed day and only when there is a streak to protect. The journey's own earned freeze goes first, then a bought streak freeze, then a day freeze.
+- One day freeze covers everything missed that day, and the global streak. If every missed journey was protected by its own freeze, the global streak is kept without one.
+- A protected day keeps the streak but adds nothing to it, and starts the count towards the next freeze again.
+- A bought freeze works from the day it is bought, never for a day already past.
+- A bought streak freeze goes to whichever journey needs it first.
+- Times-per-week journeys, perfect-day and weekly streaks have none.
+- Which day used which freeze is derived from history, so recalculating gives the same answer.
 
 ### Two schedule modes
 
@@ -143,6 +157,16 @@ Longest streaks are recomputed from history. The current week counts towards wee
 
 - Completion is the average over planned journeys of `min(credit ÷ target, 1)`, shown once against full targets and once against minimums.
 - **Start here** is the planned journey still below its minimum with the highest priority, then the longest streak at risk. If every minimum is met, the same order applies to journeys below their full target.
+
+### Days off
+
+Rest, vacation and sick days are booked as a **break**.
+
+- One break a calendar month (the month it starts), of up to 4 days, for today or later.
+- A longer break uses one "longer break" per extra 2 days (6 days uses one, 8 uses two).
+- A second break in the same month uses one "extra break".
+- A day that is already off cannot be booked again.
+- Removing a break before any of it has passed gives back the month's break and what it used.
 
 ## 7. Forecasting
 
@@ -197,21 +221,23 @@ Global ratio = `Σ r ÷ max(number of scheduled journeys, 1)`.
 
 Rest days and milestones are drawn as markers on top of the level, not as colours.
 
-## 9. XP and levels
+## 9. XP, levels and the shop
 
-| Source                        | XP                 | Limit that prevents farming                                                  |
-| ----------------------------- | ------------------ | ---------------------------------------------------------------------------- |
-| Daily minimum                 | 10                 | once per journey per date                                                    |
-| Daily full goal               | **+15** (25 total) | once per journey per date                                                    |
-| Focus session ≥ 25 minutes    | 15                 | 4 per date                                                                   |
-| Journal entry ≥ 50 characters | 10                 | once per date                                                                |
-| Milestone                     | 100                | once per milestone                                                           |
-| Journey completion            | 250 / 500 / 1000   | once per journey; tier chosen on the journey (book / course / major project) |
-| 30-day streak                 | 300                | once per journey per streak                                                  |
+**A day earns at most 100 XP**, from all sources together. What goes over is taken off with one "daily limit" row for that date.
+
+| Source                        | XP            | Limit that prevents farming                   |
+| ----------------------------- | ------------- | --------------------------------------------- |
+| Daily minimum                 | 10            | once per journey per date                     |
+| Daily full goal               | +15 (25 total)| once per journey per date                     |
+| Focus session ≥ 25 minutes    | 15            | 4 per date                                    |
+| Journal entry ≥ 50 characters | 10            | once per date                                 |
+| Milestone                     | 50            | once per milestone                            |
+| Journey completion            | 100           | once per journey                              |
+| 30-day streak                 | 100           | once per journey per streak                   |
 
 - Daily-goal XP is given on scheduled days only. For times-per-week journeys it is given for at most that many days each week.
 - XP is a ledger keyed by source, for example `daily_min:{journey}:{date}`.
-- After any change the server compares what **should** be awarded with what **is** recorded, and appends the difference. Toggling or re-saving therefore never adds XP twice; undoing removes it with a reversing row.
+- After any change the server compares what **should** be awarded with what **is** recorded, and appends the difference. Toggling or re-saving therefore never adds XP twice; removing an entry takes it back with a reversing row.
 - Total XP needed to reach level `L` is `50 × L × (L − 1)` → level 2 at 100, 3 at 300, 4 at 600, 10 at 4500.
 - Turning gamification off hides it; the ledger keeps running so nothing is lost if you turn it on again.
 - The comparison is made when your progress page or a notification is read, against everything recorded. Deleting a journey takes back the points it earned.
@@ -219,11 +245,20 @@ Rest days and milestones are drawn as markers on top of the level, not as colour
 - The 30-day streak bonus counts days, so journeys planned as "N times a week" do not earn it.
 - A journal entry's characters are those of all its text fields together.
 
-### Achievements and rewards
+### Shop
+
+| Item          | XP   | What it does                                  | At best |
+| ------------- | ---- | --------------------------------------------- | ------- |
+| Streak freeze | 200  | protects one missed day of one journey        | 2 days  |
+| Day freeze    | 600  | protects everything for one day               | 6 days  |
+| Longer break  | 700  | 2 more days on one break                      | a week  |
+| Extra break   | 2000 | one more break in a month                     | 20 days |
+
+"At best" is the fewest days of earning needed at the daily limit. **Balance** = all points earned − what was bought. Buying never lowers your level. Buying needs the server.
+
+### Achievements
 
 Achievements are fixed counts in `momentum_domain::achievements` (days worked, best streaks, journeys and milestones finished, hours of focus, journal entries, level). One that stops being true is taken back.
-
-A personal reward has a price in points. **Balance** = all points earned − the prices of rewards claimed. Claiming never lowers your level, and a claimed reward stays claimed even if points are later taken back.
 
 ## 10. Recalculation
 

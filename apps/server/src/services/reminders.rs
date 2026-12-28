@@ -305,7 +305,7 @@ async fn facts(
     let weekday = 1i16 << today.weekday().num_days_from_monday();
 
     let mut facts = Facts {
-        streak: judgement.overall().global.current,
+        streak: judgement.overall.clone().global.current,
         day_off: judgement.everyone.contains_key(&today),
         week_start: u32::try_from(judgement.user.week_start).unwrap_or(1),
         ..Facts::default()

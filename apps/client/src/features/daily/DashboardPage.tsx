@@ -144,8 +144,8 @@ function Overview({ data, user }: { data: Dashboard; user: User }) {
         </dl>
         <Chip
           icon={Snowflake}
-          value={data.freezes_left}
-          label={`${plural(data.freezes_left, "streak freeze")} left this month`}
+          value={data.day_freezes}
+          label={`${plural(data.day_freezes, "day freeze")} held. ${data.toward_day_freeze} of 10 days toward the next.`}
         />
       </section>
 

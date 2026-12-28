@@ -106,6 +106,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       ["Journeys", "/journeys"],
       ["Analytics", "/insights/analytics"],
       ["Timeline", "/insights/timeline"],
+      ["Shop", "/insights/shop"],
       ["Ideas", "/ideas"],
       ["Inbox", "/inbox"],
       ["Settings", "/settings"],

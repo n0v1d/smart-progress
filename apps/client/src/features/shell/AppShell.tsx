@@ -29,6 +29,7 @@ import { EditJourneyPage, JourneyPage, NewJourneyPage } from "../journeys/Journe
 import { JourneysPage } from "../journeys/JourneysPage";
 import { AchievementsPage } from "../progress/AchievementsPage";
 import { Celebration } from "../progress/Celebration";
+import { ShopPage } from "../progress/ShopPage";
 import { ReportsPage } from "../reports/ReportsPage";
 import { AccountPage } from "../settings/AccountPage";
 import { DevicesPage } from "../settings/DevicesPage";
@@ -106,7 +107,12 @@ export function AppShell({ user, config, onUser, onSignedOut, onDisconnected }: 
     { path: "/insights", label: "Overview" },
     { path: "/insights/analytics", label: "Analytics" },
     { path: "/insights/timeline", label: "Timeline" },
-    ...(user.gamification ? [{ path: "/insights/achievements", label: "Achievements" }] : []),
+    ...(user.gamification
+      ? [
+          { path: "/insights/shop", label: "Shop" },
+          { path: "/insights/achievements", label: "Achievements" },
+        ]
+      : []),
   ];
   const settings = [
     { path: "/settings", label: "Preferences" },
@@ -156,7 +162,7 @@ export function AppShell({ user, config, onUser, onSignedOut, onDisconnected }: 
                 element={
                   <>
                     {user.gamification && <Celebration />}
-                    <TodayPage />
+                    <TodayPage shop={user.gamification} />
                   </>
                 }
               />
@@ -170,6 +176,7 @@ export function AppShell({ user, config, onUser, onSignedOut, onDisconnected }: 
                 <Route path="analytics" element={<ReportsPage />} />
                 <Route path="timeline" element={<TimelinePage />} />
                 <Route path="achievements" element={<AchievementsPage />} />
+                <Route path="shop" element={<ShopPage />} />
               </Route>
               <Route path="/ideas/:id/start" element={<StartIdeaPage user={user} />} />
               <Route path="/journeys/new" element={<NewJourneyPage user={user} />} />

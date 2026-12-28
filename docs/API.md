@@ -82,10 +82,10 @@ errors. Repeating a key returns the first answer; reusing it for a different req
 
 - There is no separate streaks endpoint: streaks come inside journeys, `/today` and `/dashboard`.
 - `/heatmap` answers up to 400 days, 371 when `from` is left out, and lists only days with work or a mark.
-- Days off are ranges of at most 62 days, within a year of today. A range that starts in the past needs `edit_history: true`.
+- Days off start today or later. Each booking is a break: one a month, up to 4 days; shop items extend it or add another. See [CALCULATIONS.md](CALCULATIONS.md).
 - Removing days also undoes a session moved **from** one of them.
 - `reschedule` takes `{ "from", "to" }` and works for active plans on set days.
-- A progress entry may carry `on`, a past day up to a year back, for work logged late. Only for `add`.
+- A progress entry may carry `on`, which is today or yesterday. Only for `add`. Entries cannot be edited, and only those of today and yesterday can be removed (`void`). Offline work keeps its own time (`occurred_at`) for up to 7 days.
 
 ### Projects, focus, journal
 
@@ -101,17 +101,16 @@ errors. Repeating a key returns the first answer; reusing it for a different req
 | `POST /journal/{id}/files` · `DELETE …/files/{file_id}` · `GET /attachments/{id}`        | 6   |
 | `GET /timeline?q&journey_id&type&from&to&limit`                                          | 6   |
 | `GET /progression` · `POST /progression/seen`                                            | 7   |
-| `POST /rewards` · `POST /rewards/{id}/claim` · `DELETE /rewards/{id}`                    | 7   |
+| `POST /purchases` (buy from the shop: `{ "item": … }`)                                   | 10  |
 | `GET/PUT /reminders` · `PUT/DELETE /journeys/{id}/reminder`                              | 8   |
 | `GET /notifications` · `POST /notifications/deliver` · `POST /notifications/shown`       | 8   |
 | `POST /notifications/{id}/read` · `…/{id}/snooze` · `POST /notifications/read-all`       | 8   |
 | `GET /reports?period&date` · `GET /journeys/{id}/forecast`                               | 8   |
 
-### Rewards, reminders, reports, sync
+### Reminders, reports, sync
 
 | Method and path                                                                                                          | M   |
 | ------------------------------------------------------------------------------------------------------------------------ | --- |
-| `GET /xp` · `GET /achievements` · `GET /rewards` · `POST` · `PATCH` · `POST /rewards/{id}/redeem`                        | 7   |
 | `GET /reminders` · `PUT /reminders/{id}` · `GET /notifications` · `POST /notifications/{id}/read` · `/snooze` · `/claim` | 8   |
 | `GET /analytics/summary?period&date` · `GET /analytics/trends` · `GET /reports/{weekly\|monthly}/{date}`                 | 8   |
 | `GET /sync/cursor` · `POST /focus-sessions/record`                                                               | 9   |
@@ -150,7 +149,8 @@ Rust handlers + utoipa annotations
 ```
 
 CI regenerates both and fails if the committed files differ. Zod schemas validate forms only; the server validates everything again.
-- `GET /progression` first brings the point ledger and achievements up to date, then returns the level, badges, records, history, rewards and what has not been celebrated. Calculating twice adds nothing.
-- Claiming a reward fails with `not_enough_xp`. A claimed reward cannot be removed. `PATCH /me` accepts `gamification`; journeys accept `size` (`book`, `course`, `project`).
+- `GET /progression` first brings the point ledger and achievements up to date, then returns the level, badges, records, history, the shop, the freezes held and what has not been celebrated. Calculating twice adds nothing.
+- Buying fails with `not_enough_xp`. `PATCH /me` accepts `gamification`. A new journey accepts `tasks`, a list of up to 50 titles.
+- A journey that reaches its target becomes `completed` by itself, and `active` again if it drops below.
 - `POST /notifications/deliver` returns what the calling device should show and reserves it for that device. Call `/shown` afterwards. Unacknowledged reservations are released after 10 minutes. These calls, reading, and saving settings are safe to repeat without an `Idempotency-Key`; snoozing takes one.
 - For work done offline, `POST /tasks/{id}/completion`, `POST /journal` and `POST /focus-sessions/{id}/stop` accept `at`; pause and resume accept `?at=`. It may not be in the future or more than a year old.
